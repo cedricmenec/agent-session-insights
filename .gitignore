@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+*.local.json
+*.log
+
+# Keep local traces and exports out of Git.
+*.jsonl
+!/fixtures/session-01-r.jsonl
+/traces/
+/exports/
+/reports/
