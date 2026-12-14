@@ -23,7 +23,6 @@ L’ordre est indicatif ; P0 = nécessaire au parcours de base, P1 = enrichissem
 
 | ID | Intention | Priorité | Taille | Dépendances | Statut | Responsable | Change OpenSpec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ASI-00 | [Bootstrap du projet](asi-00-bootstrap-project.md) | P0 | S | Aucune | À faire | Organisateur | Non créé |
 | ASI-01 | [Normaliser une session](asi-01-normalize-session-trace.md) | P0 | M | ASI-00 | À faire | Organisateur | Non créé |
 | ASI-02 | [Exporter un Evidence Pack](asi-02-export-session-evidence-pack.md) | P0 | M | ASI-01 | À faire | Atelier | Non créé |
 | ASI-03 | [Améliorer le bilan de couverture](asi-03-report-event-coverage.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |

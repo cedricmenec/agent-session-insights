@@ -27,7 +27,7 @@ Rétrospective avec un agent IA (hors CLI)
 
 La trace canonique facilite le traitement déterministe des événements. L’Evidence Pack en constitue une représentation documentaire autonome, avec des preuves référencées et des limites explicites. La CLI n’émet pas de jugement sur la session ; l’interprétation intervient ensuite, avec l’agent d’analyse et l’humain.
 
-**État initial du projet :** préparation du bootstrap. La CLI n’est pas encore implémentée à cette étape. Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
+**État du projet :** socle de bootstrap en place (CLI `asi` exécutable avec `--help` et `--version`, tests automatisés). Aucune commande d’analyse n’est encore implémentée. Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
 
 ## Découvrir le produit
 
@@ -38,7 +38,7 @@ La trace canonique facilite le traitement déterministe des événements. L’Ev
 
 ## Contribuer
 
-Prérequis de l’environnement de contribution initial : Git, Node.js >= 20.19, npm, OpenSpec 1.3.1 et Claude Code configuré si utilisé. Le bootstrap ASI-00 précisera les prérequis applicatifs effectifs.
+Prérequis : Git, Node.js >= 20.19, npm, OpenSpec 1.3.1 et Claude Code configuré si utilisé. Le projet n’a aucune dépendance d’exécution ni de développement.
 
 Depuis la racine d’une copie de travail :
 
@@ -48,6 +48,17 @@ openspec --version
 openspec list
 claude --version
 ```
+
+Installer, lancer la CLI et exécuter les tests :
+
+```sh
+npm install
+npm start -- --help      # ou : node src/cli.js --help
+npm start -- --version
+npm test
+```
+
+La commande `asi` est déclarée dans `package.json` (`bin`) ; `npm link` la rend disponible dans le terminal.
 
 Lire [AGENTS.md](AGENTS.md), puis le [backlog](backlog/index.md). Choisir un item avec l’équipe et suivre le workflow OpenSpec : Explore, Propose, Apply, Archive.
 

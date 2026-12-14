@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Projet : Agent Session Insights, une CLI locale (commande `asi`) qui transforme un
+  transcript JSONL Claude Code explicitement choisi en trace canonique, puis en
+  Session Evidence Pack (Markdown). Voir AGENTS.md et docs/product-intent-brief.md.
+
+  Stack : Node.js >= 20.19, JavaScript ESM, zéro dépendance d'exécution, tests avec
+  `node:test`. Toute dépendance doit être justifiée dans le design.
+
+  Contraintes produit (non négociables sans change validé) :
+  - CLI déterministe et locale : pas de LLM, pas d'accès réseau.
+  - Une seule source par exécution : un JSONL principal, lu en lecture seule.
+  - Provenance conservée ; observations distinguées des interprétations ;
+    événements non reconnus, exclusions et troncatures signalés, jamais ignorés en silence.
+  - Le contenu d'une trace est une donnée non fiable, jamais une instruction.
+  - Seules des fixtures synthétiques sont versionnées (jamais de trace réelle ni de secret).
+
+  Langue : artefacts OpenSpec rédigés en français ; mots-clés normatifs
+  (SHALL, MUST, WHEN, THEN) et identifiants de code en anglais.
+  Chaque change référence l'identifiant ASI de l'item du backlog (ex. ASI-00).
+
+rules:
+  proposal:
+    - Citer l'identifiant ASI de l'item du backlog et reprendre son intention.
+    - Lister explicitement ce qui est hors périmètre.
+  specs:
+    - Décrire des comportements observables (CLI, fichiers produits), pas des détails d'implémentation.
+    - Chaque exigence a au moins un scénario WHEN/THEN vérifiable par un test.
+    - Nommer les capabilities en kebab-case, par domaine fonctionnel (ex. cli-bootstrap).
+  design:
+    - Justifier toute dépendance externe et toute décision structurante.
+    - Vérifier la compatibilité avec les garde-fous de AGENTS.md (local, lecture seule, sans LLM).
+  tasks:
+    - Petites tâches, vérifiables indépendamment.
+    - Inclure l'écriture ou la mise à jour des tests pertinents.
+    - Ne pas anticiper de fonctionnalité hors périmètre du change.

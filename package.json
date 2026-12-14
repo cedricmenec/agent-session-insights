@@ -1,0 +1,17 @@
+{
+  "name": "agent-session-insights",
+  "version": "0.0.0",
+  "description": "CLI locale transformant un transcript JSONL Claude Code en Session Evidence Pack.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "bin": {
+    "asi": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "node --test"
+  }
+}
