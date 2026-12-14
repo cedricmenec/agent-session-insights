@@ -1,24 +1,64 @@
 # Agent Session Insights
 
+*Observe. Understand. Evolve.*
+
 **Apprendre de chaque session agentique pour mieux réussir les prochaines missions.**
 
-Le MVP vise à exporter une session Claude Code choisie explicitement vers un document Markdown portable, puis à s’appuyer sur ces preuves pour mener une rétrospective assistée par l’IA et proposer une amélioration à expérimenter.
+Agent Session Insights vise à transformer le journal d’une session Claude Code en un document structuré, lisible par un humain et exploitable par un agent d’analyse.
 
-Ce dépôt public sert de point de départ générique. La répétition et l’atelier se déroulent dans deux dépôts privés indépendants, initialisés depuis le même commit de départ.
+À partir de ce document, le lecteur peut retrouver les demandes, les actions et les résultats observés, puis identifier ce qui pourrait être amélioré lors d’une prochaine mission.
 
-## Prérequis
+## Première version
 
-Git, Node.js ≥ 20.19, npm, OpenSpec 1.3.1 et Claude Code avec un accès configuré.
+Le parcours cible est simple :
+
+```text
+Journal Claude Code (JSONL)
+        |
+        v
+Trace canonique (événements normalisés)
+        |
+        v
+Session Evidence Pack (Markdown référencé)
+        |
+        v
+Rétrospective avec un agent IA (hors CLI)
+```
+
+La trace canonique facilite le traitement déterministe des événements. L’Evidence Pack en constitue une représentation documentaire autonome, avec des preuves référencées et des limites explicites. La CLI n’émet pas de jugement sur la session ; l’interprétation intervient ensuite, avec l’agent d’analyse et l’humain.
+
+**État initial du projet :** préparation du bootstrap. La CLI n’est pas encore implémentée à cette étape. Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
+
+## Découvrir le produit
+
+- [Product Intent Brief](docs/product-intent-brief.md) : le problème, la promesse et le périmètre.
+- [Fixture JSONL synthétique](fixtures/session-01-r.jsonl) : un exemple d’entrée.
+- [Exemple cible de Session Evidence Pack](examples/session-evidence-01-r.md) : un document réalisé manuellement, pas encore généré par la CLI.
+- [Catalogue des événements Claude Code](docs/reference/claude-code-event-catalog.md) : la connaissance du format source, à valider au fil des découvertes.
+
+## Contribuer
+
+Prérequis de l’environnement de contribution initial : Git, Node.js >= 20.19, npm, OpenSpec 1.3.1 et Claude Code configuré si utilisé. Le bootstrap ASI-00 précisera les prérequis applicatifs effectifs.
+
+Depuis la racine d’une copie de travail :
 
 ```sh
 npm install -g @fission-ai/openspec@1.3.1
 openspec --version
+openspec list
 claude --version
 ```
 
-## Démarrer
+Lire [AGENTS.md](AGENTS.md), puis le [backlog](backlog/index.md). Choisir un item avec l’équipe et suivre le workflow OpenSpec : Explore, Propose, Apply, Archive.
 
-1. Placez-vous à la racine de votre copie de travail privée.
-2. Lisez le [Product Intent Brief](docs/product-intent-brief.md), le [backlog MVP](docs/mvp-backlog.md) et le [proposal OpenSpec](openspec/changes/build-agent-session-insights/proposal.md).
-3. Ouvrez la [Mission Card Shape](docs/missions/shape.md), [Build](docs/missions/build.md) ou [Evaluate](docs/missions/evaluate.md). Les trois squads peuvent démarrer avec la [fixture JSONL synthétique](fixtures/session-01-r.jsonl) et son [exemple de dossier de preuves](examples/session-evidence-01-r.md).
-4. Lancez `openspec list`, puis `claude` depuis la racine. Dans Claude Code, utilisez `/opsx:explore` ou demandez à l’agent de lire votre Mission Card et le change existant `build-agent-session-insights`, puis de vous aider à réaliser la première action de la fiche. Coordonnez les contributions autour de ce change.
+Les commandes et Agent Skills OpenSpec pour Claude Code sont déjà versionnées dans `.claude/`. Avec Claude Code, lancer `claude`, puis par exemple :
+
+```text
+/opsx:explore
+```
+
+Demander à l’agent de prendre connaissance d’AGENTS.md et d’explorer l’item sélectionné. Ne pas implémenter avant revue des artefacts OpenSpec.
+
+## Confidentialité
+
+Le traitement cible est local, sans appel réseau ni modification du journal d’origine. Les traces et exports peuvent contenir des secrets ou des données propriétaires. Ne publier que des fixtures synthétiques ou explicitement autorisées ; vérifier les exports avant tout partage.

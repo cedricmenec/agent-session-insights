@@ -1,5 +1,7 @@
 # Session Evidence Pack 01-R
 
+> Exemple cible préparé manuellement à partir d’une fixture synthétique. Il ne s’agit pas d’un export produit par la CLI et sa mise en page n’est pas une spécification normative. Le change ASI-02 définira et éprouvera le format effectif.
+
 Source synthétique de 19 lignes : [session-01-r.jsonl](../fixtures/session-01-r.jsonl). Version indiquée dans la fixture : 2.1.341 (valeur simulée, pas de test sur cette version).
 
 ## Chronologie des faits
