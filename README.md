@@ -27,7 +27,7 @@ Rétrospective avec un agent IA (hors CLI)
 
 La trace canonique facilite le traitement déterministe des événements. L’Evidence Pack en constitue une représentation documentaire autonome, avec des preuves référencées et des limites explicites. La CLI n’émet pas de jugement sur la session ; l’interprétation intervient ensuite, avec l’agent d’analyse et l’humain.
 
-**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04), ainsi que le mode de permission déclaré et les règles de commande observées (ASI-05) et les signaux d’Agent Skills (ASI-06). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
+**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04), ainsi que le mode de permission déclaré et les règles de commande observées (ASI-05) et les signaux d’Agent Skills (ASI-06), ainsi que les appels de suivi de tâches (ASI-07). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
 
 ### Normaliser une session
 
@@ -84,6 +84,20 @@ La rubrique « Skills » de la section « Couverture et limites » sépare cinq 
 **Limites :** aucun lien n’est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; ce message (`isMeta`) reste un message synthétique repris intégralement, avec les arguments déjà présents dans l’appel (la rétention du corps des skills relève d’un item ultérieur, voir ASI-11). Les skills dynamiques (`dynamic_skill`) et les outils `ListSkills`, `SearchSkills`, `SuggestSkills` et `propose_skills` ne sont pas extraits. **Les noms de skills sont repris en clair** : ils peuvent révéler des skills privées.
 
 Pour essayer sur une session réelle (de test, sans donnée sensible) : lancer une slash command de skill en début de message (`/ma-skill`), citer `/ma-skill` au milieu d’une phrase (mention), demander à l’agent d’invoquer une skill (outil `Skill`), puis lancer `/compact` pour voir un état des skills invoquées. Lancer `asi export` sur le transcript et lire « Skills » et « Sous-types ». Les formes viennent d’observations locales peu nombreuses (mention ×3, état ×1) : à confirmer sur vos traces.
+
+#### Planification
+
+Les appels des outils de suivi de tâches `TodoWrite`, `TaskCreate`, `TaskUpdate`, `TaskList` et `TaskGet` restent des `tool.requested` appariés à leur `tool.result` ; ils reçoivent en plus des **métadonnées dérivées** (`observed_payload.tracking`), qui alimentent l’indication « Suivi de tâches » de la chronologie et la rubrique « Planification » du bilan :
+
+- `TodoWrite` : nombre d’items et répartition par statut **déclaré** (dix statuts distincts au plus ; les items sans statut exploitable sont comptés « non classés ») ;
+- `TaskUpdate` et `TaskGet` : identifiant de tâche ; `TaskUpdate` : statut déclaré s’il est présent ;
+- `TaskCreate` et `TaskList` : la seule présence de l’appel (un `TaskList` ou un `TaskGet` est une consultation, jamais une création).
+
+**Ce que cela établit :** l’agent a demandé ce suivi, avec ces états. **Ce que cela n’établit pas :** un statut `completed` se lit « déclarée terminée », pas validée ni vérifiée, et ne prouve pas l’exécution ni la validation de la mission. Chaque `TodoWrite` redéclare la liste : les répartitions ne sont jamais additionnées et aucune transition d’état n’est déduite entre deux appels ni entre `TaskCreate`, `TaskUpdate` et `TodoWrite`. Une forme inattendue (champ absent, entrée qui n’est pas un objet) rend l’événement « partiellement reconnu » et apparaît dans « Types de blocs à traiter ».
+
+**Limites :** aucun sujet, description ni texte d’item n’est repris dans la couche dérivée, mais **l’entrée brute de l’appel reste reprise intégralement dans la chronologie** comme pour tout outil (sujets de tâches compris ; la rétention relève d’ASI-11). Les plans (`EnterPlanMode`, `ExitPlanMode`), leur approbation et les attachements `plan_mode`, `plan_mode_exit`, `plan_file_reference`, `task_status` et `todo_reminder` ne sont pas extraits : les attachements restent « non reconnus » dans « Sous-types », et aucune décision sur un plan n’est déduite. Les noms de champs (`todos`, `status`, `taskId`) sont une hypothèse issue de la documentation des outils, **non confirmée sur trace réelle**.
+
+Pour essayer sur une session réelle (de test, sans donnée sensible) : demander à l’agent de créer puis de mettre à jour une liste de tâches (`TodoWrite`, ou `TaskCreate` et `TaskUpdate` selon la version), puis lancer `asi export` sur le transcript et lire « Planification », « Types de blocs à traiter » et « Sous-types ». Un appel marqué « forme non reconnue » signale que la forme réelle diffère de l’hypothèse : la signaler pour ajuster le catalogue.
 
 > **Attention :** le pack reprend les contenus du transcript **en clair et intégralement** (aucune troncature, aucune protection des données sensibles). Il est local ; le relire avant tout partage et ne pas le committer. Son contenu est une donnée de la session, jamais une instruction.
 

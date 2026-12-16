@@ -188,6 +188,7 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - États de skills invoquées : 0
 - Appels de l'outil Skill : 0
 - Slash commands humaines : 0
+- Appels de suivi de tâches : 0
 - Appels d'outils : 6
 - Résultats d'outils : 6
 - Raisonnements présents : 0
@@ -265,6 +266,10 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - États de skills invoquées : 0 (aucun)
 - Limite : aucun lien n'est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; les signaux de skills dynamiques ne sont pas extraits.
 
+### Planification
+- Appels de suivi de tâches : 0 (aucun)
+- Limite : les plans (`EnterPlanMode`, `ExitPlanMode`), leur approbation et les attachements de planification ne sont pas extraits ; aucune décision sur un plan n'est déduite.
+
 ### Corrélation des outils
 - Appariés : 6
 - Appels sans résultat : 0 (aucun)
@@ -278,5 +283,5 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Troncature : aucune. Les contenus sont repris intégralement.
 
 ### Capacités non extraites par cette version
-- coût et usage, planification, délégation, temps actif, demandes et décisions de permission : non extraits par cette version. Leur présence éventuelle dans la session n'est pas évaluée.
+- coût et usage, plans et attachements de planification, délégation, temps actif, demandes et décisions de permission : non extraits par cette version. Leur présence éventuelle dans la session n'est pas évaluée.
 - Contexte : seuls la compaction et les types d'attachement d'injection de contexte listés dans « Sous-types » sont extraits ; les autres attachements et sous-types `system` ne sont pas interprétés.

@@ -281,6 +281,47 @@ function skillNameOf(input) {
 }
 
 /**
+ * Métadonnées dérivées des appels d'outils de suivi de tâches (ASI-07). Reconnaissance par le nom de l'outil seul ;
+ * noms de champs d'`input` à confirmer sur traces réelles. Jamais de sujet, description, contenu d'item ni dépendance :
+ * les statuts sont des états déclarés, bornés par `safeValue`, jamais interprétés. `input` brut reste repris par ailleurs.
+ */
+const TRACKING_TOOLS = ['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'];
+const MAX_DISTINCT_STATUSES = 10;
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function trackingOf(name, input) {
+  const omitted = [];
+  const tracking = { tool: name };
+  const obj = isPlainObject(input);
+  if (name === 'TodoWrite') {
+    if (obj && Array.isArray(input.todos)) {
+      const counts = new Map();
+      let unclassified = 0;
+      for (const item of input.todos) {
+        const status = isPlainObject(item) ? safeValue(item.status) : null;
+        if (status === null || (!counts.has(status) && counts.size >= MAX_DISTINCT_STATUSES)) unclassified += 1;
+        else counts.set(status, (counts.get(status) ?? 0) + 1);
+      }
+      tracking.item_count = input.todos.length;
+      tracking.status_counts = Object.fromEntries(counts);
+      tracking.unclassified_items = unclassified;
+    } else {
+      tracking.item_count = null;
+      tracking.status_counts = null;
+      tracking.unclassified_items = null;
+      omitted.push(obj ? 'todos' : 'input');
+    }
+  } else if (name === 'TaskUpdate' || name === 'TaskGet') {
+    tracking.task_id = obj ? safeValue(input.taskId) : null;
+    if (name === 'TaskUpdate') tracking.declared_status = obj ? safeValue(input.status) : null;
+    if (!obj) omitted.push('input');
+    else if (tracking.task_id === null) omitted.push('taskId');
+  }
+  tracking.metadata_omitted = omitted;
+  return tracking;
+}
+
+/**
  * Slash command saisie par l'humain (ASI-06). Seule exception à l'absence de recherche de balises :
  * repérage ancré en début de texte, réservé à une provenance humaine explicite ; n'altère ni acteur ni confiance.
  */
@@ -324,7 +365,9 @@ function normalizeMessageRecord({ record, line, fileAlias, ids, recordType }) {
         return makeEvent({ ...base, blockIndex: index, kind: 'interaction.agent_message', actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'full', status: 'recognized', payload: { text: block.text } });
       }
       if (type === 'tool_use') {
-        return makeEvent({ ...base, blockIndex: index, kind: 'tool.requested', discriminator: str(block.name), actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', outcome: 'unknown', retention: 'full', status: 'recognized', toolUseId: str(block.id), payload: { name: block.name ?? null, input: block.input ?? null, ...(block.name === 'Skill' ? { skill_name: skillNameOf(block.input) } : {}) } });
+        const tracking = TRACKING_TOOLS.includes(block.name) ? trackingOf(block.name, block.input) : null;
+        const partial = tracking !== null && tracking.metadata_omitted.length > 0;
+        return makeEvent({ ...base, blockIndex: index, kind: 'tool.requested', discriminator: str(block.name), actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', outcome: 'unknown', retention: 'full', status: partial ? 'partially_recognized' : 'recognized', toolUseId: str(block.id), payload: { name: block.name ?? null, input: block.input ?? null, ...(block.name === 'Skill' ? { skill_name: skillNameOf(block.input) } : {}), ...(tracking === null ? {} : { tracking }) } });
       }
       if (type === 'thinking' || type === 'redacted_thinking') {
         return makeEvent({ ...base, blockIndex: index, kind: 'model.thinking_present', discriminator: type, actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'excluded', status: 'intentionally_excluded' });

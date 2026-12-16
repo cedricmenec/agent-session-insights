@@ -627,3 +627,85 @@ test('skills : couverture cohérente, invariants et sortie reproductible', () =>
   assert.equal(t.schema_version, '1');
   assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/skill-events.jsonl')));
 });
+
+// --- ASI-07 : suivi de tâches ----------------------------------------------
+
+const trackingOf = (t) => t.events.filter((e) => e.canonical_kind === 'tool.requested' && e.observed_payload.tracking);
+
+test('suivi de tâches : tracking des cinq outils, métadonnées bornées, input conservé', () => {
+  const t = normFixture('edge/planning-events.jsonl');
+  const tr = trackingOf(t);
+  assert.deepEqual(tr.map((e) => [e.source.discriminator, e.mapping_status]), [
+    ['TodoWrite', 'recognized'], ['TodoWrite', 'recognized'], ['TodoWrite', 'recognized'], ['TodoWrite', 'recognized'],
+    ['TodoWrite', 'partially_recognized'], ['TodoWrite', 'partially_recognized'],
+    ['TaskCreate', 'recognized'], ['TaskUpdate', 'recognized'], ['TaskUpdate', 'partially_recognized'], ['TaskUpdate', 'recognized'],
+    ['TaskGet', 'recognized'], ['TaskList', 'recognized'],
+  ]);
+  const [a, , c, d, e5, e6, create, upd, updNoId, updNoStatus, get, list] = tr.map((e) => e.observed_payload.tracking);
+  assert.deepEqual(a, { tool: 'TodoWrite', item_count: 3, status_counts: { completed: 1, pending: 2 }, unclassified_items: 0, metadata_omitted: [] });
+  // item sans statut, statut numérique, statut avec saut de ligne : non classés
+  assert.deepEqual(c, { tool: 'TodoWrite', item_count: 4, status_counts: { pending: 1 }, unclassified_items: 3, metadata_omitted: [] });
+  // douze statuts distincts : dix repris, deux non classés
+  assert.equal(Object.keys(d.status_counts).length, 10);
+  assert.equal(d.item_count, 12);
+  assert.equal(d.unclassified_items, 2);
+  assert.deepEqual(e5, { tool: 'TodoWrite', item_count: null, status_counts: null, unclassified_items: null, metadata_omitted: ['todos'] });
+  assert.deepEqual(e6.metadata_omitted, ['input']);
+  assert.deepEqual(create, { tool: 'TaskCreate', metadata_omitted: [] });
+  assert.deepEqual(upd, { tool: 'TaskUpdate', task_id: 'fictive-1', declared_status: 'completed', metadata_omitted: [] });
+  assert.deepEqual(updNoId, { tool: 'TaskUpdate', task_id: null, declared_status: 'completed', metadata_omitted: ['taskId'] });
+  assert.deepEqual(updNoStatus, { tool: 'TaskUpdate', task_id: 'fictive-2', declared_status: null, metadata_omitted: [] });
+  assert.deepEqual(get, { tool: 'TaskGet', task_id: 'fictive-1', metadata_omitted: [] });
+  assert.deepEqual(list, { tool: 'TaskList', metadata_omitted: [] });
+  // aucun sujet, description ni contenu d'item dans la couche dérivée ; input brut intact
+  assert.ok(!JSON.stringify(tr.map((x) => x.observed_payload.tracking)).includes('FICTIF'));
+  assert.equal(tr[7].observed_payload.input.subject, 'SUJET FICTIF À NE PAS REPRENDRE');
+  assert.equal(tr[5].observed_payload.input.length, 3);
+  assert.ok(tr.every((x) => x.retention === 'full' && x.actor === 'assistant'));
+});
+
+test('suivi de tâches : un autre outil, ExitPlanMode et attachements de planification ne sont pas interprétés', () => {
+  const t = normFixture('edge/planning-events.jsonl');
+  for (const name of ['ExitPlanMode', 'Read']) {
+    const e = t.events.find((x) => x.canonical_kind === 'tool.requested' && x.source.discriminator === name);
+    assert.ok(!('tracking' in e.observed_payload), name);
+  }
+  assert.ok(!t.events.some((e) => /^interaction\.plan_|^task\./.test(e.canonical_kind)));
+  const unk = t.events.filter((e) => e.canonical_kind === 'unknown.record');
+  assert.deepEqual(unk.map((e) => [e.observed_payload.reason, e.source.discriminator]), [
+    ['unsupported_attachment_type', 'plan_mode'], ['unsupported_attachment_type', 'task_status'], ['unsupported_attachment_type', 'todo_reminder'],
+  ]);
+});
+
+test('suivi de tâches : corrélation, outcome, nombre d\'événements inchangés ; aucun état déduit', () => {
+  const t = normFixture('edge/planning-events.jsonl');
+  assert.deepEqual(t.coverage.tool_correlation, { paired: 14, pending: 0, orphan: 0, ambiguous: 0 });
+  const calls = t.events.filter((e) => e.canonical_kind === 'tool.requested');
+  assert.equal(calls.length, 14);
+  assert.ok(calls.every((e) => e.correlation === 'paired' && e.result_event_ids.length === 1));
+  // un événement par bloc : 1 message humain + 14 appels + 14 résultats + 3 attachements
+  assert.equal(t.events.length, 32);
+  // aucun champ dérivé de transition, de total ou de lien entre appels
+  const keys = new Set(trackingOf(t).flatMap((e) => Object.keys(e.observed_payload.tracking)));
+  assert.deepEqual([...keys].sort(), ['declared_status', 'item_count', 'metadata_omitted', 'status_counts', 'task_id', 'tool', 'unclassified_items']);
+});
+
+test('suivi de tâches : statut non conforme ou clé piégée jamais repris tel quel', () => {
+  const call = (input) => norm(jl({ type: 'assistant', sessionId: 's', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'TodoWrite', input }] } })).events[0].observed_payload.tracking;
+  // `__proto__` n'est pas conforme (ne commence pas par un caractère alphanumérique) ; `constructor` l'est et reste une clé ordinaire
+  const trap = call({ todos: [{ status: '__proto__' }, { status: 'x'.repeat(200) }, { status: 'constructor' }] });
+  assert.equal(Object.getPrototypeOf(trap.status_counts), Object.prototype);
+  assert.deepEqual(Object.keys(trap.status_counts), ['constructor']);
+  assert.equal(trap.status_counts.constructor, 1);
+  assert.equal(trap.unclassified_items, 2);
+  assert.deepEqual(call({ todos: [] }), { tool: 'TodoWrite', item_count: 0, status_counts: {}, unclassified_items: 0, metadata_omitted: [] });
+  assert.equal(call({ todos: [null, 'texte', 4] }).unclassified_items, 3);
+});
+
+test('suivi de tâches : couverture, invariants et sortie reproductible', () => {
+  const t = normFixture('edge/planning-events.jsonl');
+  assert.equal(t.coverage.events.partially_recognized, 3);
+  assert.equal(t.coverage.events.unknown, 3);
+  assert.equal(t.schema_version, '1');
+  assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/planning-events.jsonl')));
+});

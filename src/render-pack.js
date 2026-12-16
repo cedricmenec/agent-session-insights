@@ -37,7 +37,7 @@ const OUTCOME_LABELS = { success: 'succès', failure: 'échec', unknown: 'inconn
 
 const UNSUPPORTED_CAPABILITIES = [
   'coût et usage',
-  'planification',
+  'plans et attachements de planification',
   'délégation',
   'temps actif',
   'demandes et décisions de permission',
@@ -46,6 +46,28 @@ const UNSUPPORTED_CAPABILITIES = [
 const NONE = 'aucun';
 
 const isSkillCall = (e) => e.canonical_kind === 'tool.requested' && e.observed_payload !== null && 'skill_name' in e.observed_payload;
+const isTracking = (e) => e.canonical_kind === 'tool.requested' && Boolean(e.observed_payload?.tracking);
+
+/** Libellé d'un appel de suivi de tâches (ASI-07) : états déclarés, jamais établis ; valeurs de la trace en code protégé. */
+function trackingDetail(t) {
+  if (t.metadata_omitted.length > 0) return '(forme non reconnue)';
+  const parts = [];
+  if (t.tool === 'TodoWrite') {
+    const statuses = Object.entries(t.status_counts).map(([s, n]) => `${inline(s)} ×${n}`);
+    parts.push(`${plural(t.item_count, 'item', 'items')}${statuses.length > 0 ? ` (${statuses.join(', ')})` : ''}`);
+    if (t.unclassified_items > 0) parts.push(`non classés : ${t.unclassified_items}`);
+  } else {
+    if (t.task_id !== undefined && t.task_id !== null) parts.push(`tâche ${inline(t.task_id)}`);
+    if (t.declared_status !== undefined && t.declared_status !== null) parts.push(`statut déclaré ${inline(t.declared_status)}`);
+  }
+  return parts.join(' · ');
+}
+const trackingLabel = (t) => {
+  const detail = trackingDetail(t);
+  const head = `Suivi de tâches : ${inline(t.tool)}`;
+  if (detail === '') return head;
+  return detail.startsWith('(') ? `${head} ${detail}` : `${head} · ${detail}`;
+};
 const isSlashCommand = (e) => e.canonical_kind === 'interaction.human_message' && Boolean(e.observed_payload?.slash_command);
 
 function longestRun(text, char) {
@@ -136,6 +158,7 @@ function renderEntry(e, ref, ctx) {
       meta.push(`Outil : ${payload.name === null || payload.name === undefined ? '(inconnu)' : inline(payload.name)}`);
       if (e.tool_use_id !== null) meta.push(`Appel : ${inline(e.tool_use_id)}`);
       if ('skill_name' in payload) meta.push(`Skill invoquée par l'outil : ${payload.skill_name === null ? '(nom non repris)' : inline(payload.skill_name)}`);
+      if (payload.tracking) meta.push(trackingLabel(payload.tracking));
       body = payload.input === null || payload.input === undefined ? '(aucune entrée)' : block(JSON.stringify(payload.input));
       break;
 
@@ -401,6 +424,7 @@ function renderCoverage(trace, refs) {
   out.push(`- États de skills invoquées : ${count('skill.state_observed')}`);
   out.push(`- Appels de l'outil Skill : ${events.filter(isSkillCall).length}`);
   out.push(`- Slash commands humaines : ${events.filter(isSlashCommand).length}`);
+  out.push(`- Appels de suivi de tâches : ${events.filter(isTracking).length}`);
   out.push(`- Appels d'outils : ${count('tool.requested')}`);
   out.push(`- Résultats d'outils : ${count('tool.result')}`);
   out.push(`- Raisonnements présents : ${count('model.thinking_present')}`);
@@ -508,6 +532,20 @@ function renderCoverage(trace, refs) {
   if (slashes > 0) out.push('- Limite : une slash command est repérée par ses balises ; sa nature (skill, commande personnalisée ou intégrée) n\'est pas établie.');
   if (states > 0) out.push('- Limite : l\'état des skills invoquées est rapporté par le harnais ; il n\'est pas additionné aux invocations.');
   out.push('- Limite : aucun lien n\'est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; les signaux de skills dynamiques ne sont pas extraits.');
+
+  out.push('', '### Planification');
+  const tracked = familyRefs('Appels de suivi de tâches', isTracking);
+  namesLine('Appels de suivi par outil', isTracking, (e) => e.observed_payload.tracking.tool);
+  const todoCalls = events.flatMap((e, i) => (isTracking(e) && e.observed_payload.tracking.tool === 'TodoWrite'
+    ? [`${refs[i]} : ${trackingDetail(e.observed_payload.tracking)}`]
+    : []));
+  for (const line of todoCalls.slice(0, MAX_REFS)) out.push(`- Répartition déclarée par TodoWrite, ${line}`);
+  if (todoCalls.length > MAX_REFS) out.push(`- Répartitions déclarées par TodoWrite : +${todoCalls.length - MAX_REFS} autres`);
+  if (tracked > 0) {
+    out.push('- Limite : un statut de tâche est déclaré par l\'agent : `completed` se lit « déclarée terminée », pas validée ni vérifiée, et ne prouve pas l\'exécution.');
+    out.push('- Limite : les répartitions ne sont pas additionnées et aucune transition d\'état n\'est déduite entre deux appels.');
+  }
+  out.push('- Limite : les plans (`EnterPlanMode`, `ExitPlanMode`), leur approbation et les attachements de planification ne sont pas extraits ; aucune décision sur un plan n\'est déduite.');
 
   const tc = coverage.tool_correlation;
   out.push('', '### Corrélation des outils');

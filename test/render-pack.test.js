@@ -222,7 +222,7 @@ test('couverture de la fixture : comptes, rubriques vides « aucun », capacité
   assert.match(cov, /Appels sans résultat : 0 \(aucun\)/);
   assert.match(cov, /### Enregistrements non interprétés\n- aucun/);
   assert.match(cov, /Troncature : aucune/);
-  assert.match(cov, /coût et usage, planification, délégation, temps actif, demandes et décisions de permission : non extraits par cette version/);
+  assert.match(cov, /coût et usage, plans et attachements de planification, délégation, temps actif, demandes et décisions de permission : non extraits par cette version/);
   assert.match(cov, /Contexte : seuls la compaction et les types d'attachement d'injection de contexte listés dans « Sous-types » sont extraits/);
   assert.doesNotMatch(cov, /absent/i);
 });
@@ -435,7 +435,7 @@ test('permissions : entrées sans corps, ordre de ligne, limites conditionnelles
 
 test('skills : session sans signal, rubrique vide et seule la limite permanente', () => {
   const cov = section(packOfFixture('session-01-r.jsonl'), 'Couverture et limites');
-  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Planification'));
   for (const label of ['Inventaires de skills', 'Mentions de skill', "Invocations par l'outil Skill", 'Slash commands humaines', 'États de skills invoquées']) {
     assert.match(sk, new RegExp(`- ${label} : 0 \\(aucun\\)`));
   }
@@ -456,7 +456,7 @@ test('skills : entrées sans corps, indications, familles séparées sans total,
   assert.match(pack, /Skill invoquée par l'outil : \(nom non repris\)/);
   assert.match(pack, /Origine : humain · Slash command : `\/fictive:demo` \(repérée par balises ; nature non établie\) · Arguments : présents\n/);
   const cov = section(pack, 'Couverture et limites');
-  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Planification'));
   assert.match(sk, /- Inventaires de skills : 3 · E02, E03, E04\n- Skills listées rapportées par inventaire : E02 2, E03 \(non rapporté\), E04 \(non rapporté\)/);
   assert.match(sk, /- Mentions de skill : 3 · E05, E06, E07\n- Mentions par nom : `fictive:demo` ×1, \(non repris\) ×2/);
   assert.match(sk, /- Invocations par l'outil Skill : 3 · E12, E15, E17/);
@@ -473,8 +473,60 @@ test('skills : entrées sans corps, indications, familles séparées sans total,
 test('skills : slash command seule, sans appel de l\'outil', () => {
   const pack = renderEvidencePack(traceOfText(jsonl(user('<command-message>x</command-message>\n<command-name>/x</command-name>', { origin: { kind: 'human' } }))));
   const cov = section(pack, 'Couverture et limites');
-  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Planification'));
   assert.match(sk, /- Invocations par l'outil Skill : 0 \(aucun\)/);
   assert.match(sk, /nature \(skill, commande personnalisée ou intégrée\) n'est pas établie/);
   assert.doesNotMatch(sk, /invocation par l'outil prouve/);
+});
+
+// --- ASI-07 : planification -------------------------------------------------
+
+test('planification : session sans suivi, rubrique vide et seule la limite permanente', () => {
+  const cov = section(packOfFixture('session-01-r.jsonl'), 'Couverture et limites');
+  const pl = cov.slice(cov.indexOf('### Planification'), cov.indexOf('### Corrélation des outils'));
+  assert.match(pl, /- Appels de suivi de tâches : 0 \(aucun\)/);
+  assert.equal((pl.match(/- Limite :/g) ?? []).length, 1);
+  assert.match(pl, /plans \(`EnterPlanMode`, `ExitPlanMode`\), leur approbation et les attachements de planification ne sont pas extraits/);
+  assert.ok(cov.indexOf('### Skills') < cov.indexOf('### Planification'));
+  assert.match(cov, /- Slash commands humaines : 0\n- Appels de suivi de tâches : 0\n- Appels d'outils : 6\n/);
+});
+
+test('planification : indications par outil, répartitions sans total, limites conditionnelles', () => {
+  const pack = packOfFixture('edge/planning-events.jsonl');
+  assert.equal(entries(pack).length, traceOfFixture('edge/planning-events.jsonl').events.length);
+  assert.match(pack, /Appel : `toolu_fixture_plan01` · Suivi de tâches : `TodoWrite` · 3 items \(`completed` ×1, `pending` ×2\) · Résultat : E03/);
+  assert.match(pack, /Suivi de tâches : `TodoWrite` · 4 items \(`pending` ×1\) · non classés : 3 ·/);
+  assert.match(pack, /Suivi de tâches : `TodoWrite` \(forme non reconnue\) ·/);
+  assert.match(pack, /Suivi de tâches : `TaskUpdate` · tâche `fictive-1` · statut déclaré `completed` ·/);
+  assert.match(pack, /Suivi de tâches : `TaskUpdate` \(forme non reconnue\) ·/);
+  assert.match(pack, /Suivi de tâches : `TaskUpdate` · tâche `fictive-2` · Résultat/);
+  assert.match(pack, /Suivi de tâches : `TaskGet` · tâche `fictive-1` ·/);
+  assert.match(pack, /Suivi de tâches : `TaskList` · Résultat/);
+  // l'entrée JSON complète reste reprise ; un outil sans suivi n'a aucune indication
+  assert.match(pack, /SUJET FICTIF À NE PAS REPRENDRE/);
+  assert.doesNotMatch(pack.slice(pack.indexOf('Outil : `Read`'), pack.indexOf('Outil : `Read`') + 200), /Suivi de tâches/);
+
+  const cov = section(pack, 'Couverture et limites');
+  const pl = cov.slice(cov.indexOf('### Planification'), cov.indexOf('### Corrélation des outils'));
+  assert.match(pl, /- Appels de suivi de tâches : 12 · E02, E04, E06, E08, E10 \+7 autres\n/);
+  assert.match(pl, /- Appels de suivi par outil : `TaskCreate` ×1, `TaskGet` ×1, `TaskList` ×1, `TaskUpdate` ×3, `TodoWrite` ×6\n/);
+  assert.match(pl, /- Répartition déclarée par TodoWrite, E02 : 3 items \(`completed` ×1, `pending` ×2\)\n/);
+  assert.match(pl, /- Répartition déclarée par TodoWrite, E04 : 3 items \(`completed` ×3\)\n/);
+  assert.match(pl, /- Répartition déclarée par TodoWrite, E10 : \(forme non reconnue\)\n/);
+  assert.match(pl, /- Répartitions déclarées par TodoWrite : \+1 autres\n/);
+  assert.equal((pl.match(/- Limite :/g) ?? []).length, 3);
+  assert.match(pl, /`completed` se lit « déclarée terminée », pas validée ni vérifiée/);
+  assert.match(pl, /ne sont pas additionnées et aucune transition d'état n'est déduite/);
+  assert.doesNotMatch(pl, /Total|total/);
+  assert.match(cov, /- Slash commands humaines : 0\n- Appels de suivi de tâches : 12\n/);
+  // aucune affirmation qu'une tâche ou la mission est validée
+  assert.doesNotMatch(cov, /(tâche|mission)[^\n]*(est|sont) (terminée|validée|vérifiée)/);
+});
+
+test('planification : sans appel de suivi, les limites conditionnelles sont absentes', () => {
+  const pack = renderEvidencePack(traceOfText(jsonl(toolUse('t1', 'Read', { file_path: 'a' }), toolResult('t1', 'ok'))));
+  const cov = section(pack, 'Couverture et limites');
+  const pl = cov.slice(cov.indexOf('### Planification'), cov.indexOf('### Corrélation des outils'));
+  assert.doesNotMatch(pl, /déclarée terminée/);
+  assert.doesNotMatch(pl, /additionnées/);
 });
