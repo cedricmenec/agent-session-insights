@@ -10,6 +10,7 @@ CLAUDE.local.md
 # Keep local traces and exports out of Git.
 *.jsonl
 !/fixtures/session-01-r.jsonl
+!/fixtures/edge/*.jsonl
 /traces/
 /exports/
 /reports/

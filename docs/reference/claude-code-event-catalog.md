@@ -87,7 +87,7 @@ Références documentaires et empiriques : [S2], [S7], [C1], [C2]. Les noms de b
 | `interaction.plan_submitted` | `ExitPlanMode` | Proposition d'un plan pour examen. | P0 ; référence de plan et extrait autorisé ; distinguer proposition et approbation. |
 | `interaction.plan_decision` | résultat de `ExitPlanMode` ou signal de décision explicite | Décision sur le plan. | P0 ; décision, source et éventuelles corrections ; ne pas déduire une approbation humaine d'un changement de mode. |
 | `context.media_reference` | blocs `image`, `document` ou autres pièces jointes | Média fourni ou référencé. | P1 ; type, taille/alias ; pas de base64 ni lecture externe par défaut. |
-| `context.compaction_summary` | `isCompactSummary=true` ou indicateur fiable | Texte de continuité généré lors d'une réduction de contexte. | P0 ; marqueur, extrait autorisé et provenance ; pas de nouveau fait vérifié. |
+| `context.compaction_summary` | `isCompactSummary=true` ou indicateur fiable | Texte de continuité généré lors d'une réduction de contexte. | P0 ; marqueur, extrait autorisé et provenance ; pas de nouveau fait vérifié. **Implémenté (ASI-04)** sur `isCompactSummary` seul ; l'origine humaine explicite garde la précédence. |
 | `model.thinking_present` | `thinking`, `redacted_thinking` | Présence d'un bloc de raisonnement du modèle. | X ; compter au besoin, exclure texte, signatures et données opaques ; ne pas déduire d'intentions internes. |
 | `model.refusal` | `message.stop_reason=refusal` ou indicateur explicite | Réponse refusée par le modèle. | P0/P1 ; distinguer du refus de permission ou de l'erreur API. |
 | `runtime.api_error` | `isApiErrorMessage=true` avec éventuel `error` | Message substitut signalant un problème API. | P0 ; catégorie/code autorisés ; corréler si possible avec l'événement system, pas deux erreurs par défaut. |
@@ -105,7 +105,7 @@ Sources empiriques : [C1], [C2], [C3], [C4]. Ne pas présumer que les sous-types
 
 | `subtype` brut | Description | Kind canonique / traitement |
 | --- | --- | --- |
-| `compact_boundary` | Frontière de compaction du contexte. | P0 `context.compacted` ; `compactMetadata` si présent, trigger, tokens avant/après, préserver les liens de reprise. |
+| `compact_boundary` | Frontière de compaction du contexte. | P0 `context.compacted` ; `compactMetadata` si présent, trigger, tokens avant/après, préserver les liens de reprise. **Implémenté (ASI-04)** : reconnaissance sur le sous-type seul ; `trigger`, `preTokens`, `postTokens` et `logicalParentUuid` repris seulement s'ils sont bien formés (forme à confirmer sur traces réelles) ; texte libre non repris. |
 | `turn_duration` | Durée rapportée pour un tour. | P1 `turn.duration_reported` ; `durationMs` si présent, pas temps actif humain. |
 | `stop_hook_summary` | Bilan de hooks autour de la fin de tour. | P0/P1 `hook.batch_result` ; compteurs, erreurs, blocage explicite ; ne prouve pas une validation métier. |
 | `hook_callback` | Trace de rappel de hook rapportée selon configuration. | P1 `hook.callback` ; nom, phase et lien si disponibles. |
@@ -119,6 +119,8 @@ Sources empiriques : [C1], [C2], [C3], [C4]. Ne pas présumer que les sous-types
 ### 2.4 Attachements (`attachment.type`)
 
 Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ; les descriptions C sont volontairement prudentes. L'injection d'un contexte ne prouve pas sa lecture attentive ni son utilisation effective.
+
+**Implémenté (ASI-04)** : `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context` et `environment` donnent `context.injected` (métadonnées seulement : type, taille, nom et événement de hook, identifiant d'appel ; ni contenu ni chemin). Les autres types restent `unknown.record` (`unsupported_attachment_type`) dans l'attente d'ASI-05 à ASI-08. Formes à confirmer sur traces réelles.
 
 | `attachment.type` | Description | Données utiles / politique |
 | --- | --- | --- |

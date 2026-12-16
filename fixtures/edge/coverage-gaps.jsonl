@@ -1,0 +1,10 @@
+{"type":"user","uuid":"00000000-0000-4000-8000-0000000000c1","sessionId":"20000000-0000-4000-8000-0000000000c1","timestamp":"2026-12-11T11:00:01.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"role":"user","content":"Bonjour fictif"}}
+{"type":"progress","uuid":"c2","progress":{"type":"fictif"}}
+{"type":"progress","uuid":"c3","cle":"valeur fictive"}
+{"type":"nouveau-type","payload":"donnee fictive"}
+{"type":"type-fictif-tres-long-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","payload":"x"}
+{"type":"atypique fictif\n## Titre","payload":"x"}
+{"sans":"type"}
+{ceci n est pas du json
+{"type":"assistant","uuid":"c9","sessionId":"20000000-0000-4000-8000-0000000000c1","timestamp":"2026-12-11T11:00:09.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"id":"msg_c9","role":"assistant","content":[{"type":"thinking","thinking":"fictif","signature":"sig"},{"type":"text","text":"Reponse fictive"},{"type":"server_tool_use","id":"srv1"},{"type":"tool_use","id":"tu1","name":"Read","input":{"file_path":"fictif.txt"}}]}}
+{"type":"user","uuid":"c10","sessionId":"20000000-0000-4000-8000-0000000000c1","timestamp":"2026-12-11T11:00:10.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","content":[{"type":"text","text":"ok fictif"},{"type":"image","source":{"type":"base64","data":"AAAA"}}]}]}}

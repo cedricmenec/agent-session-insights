@@ -14,4 +14,4 @@ Un contributeur sait quels types restent à traiter et peut distinguer les ligne
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Catalogue JSONL](../docs/reference/claude-code-event-catalog.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Catalogue JSONL](../../docs/reference/claude-code-event-catalog.md)

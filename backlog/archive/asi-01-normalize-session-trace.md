@@ -14,4 +14,8 @@ La CLI produit une trace lisible par programme à partir de la fixture ; les ré
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Catalogue JSONL](../docs/reference/claude-code-event-catalog.md) · [Fixture synthétique](../fixtures/session-01-r.jsonl) · [Exemple cible de pack](../examples/session-evidence-01-r.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Catalogue JSONL](../../docs/reference/claude-code-event-catalog.md) · [Fixture synthétique](../../fixtures/session-01-r.jsonl) · [Exemple cible de pack](../../examples/session-evidence-01-r.md)
+
+## Livraison
+
+Livré le 2026-12-15 : [change OpenSpec archivé](../../openspec/changes/archive/2026-12-15-asi-01-normalize-session-trace/).

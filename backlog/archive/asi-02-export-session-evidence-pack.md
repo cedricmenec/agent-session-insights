@@ -14,4 +14,8 @@ Un humain ou un agent peut relire le document et citer les preuves sans accès a
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Fixture synthétique](../fixtures/session-01-r.jsonl) · [Exemple cible de pack](../examples/session-evidence-01-r.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Fixture synthétique](../../fixtures/session-01-r.jsonl) · [Exemple cible de pack](../../examples/session-evidence-01-r.md)
+
+## Livraison
+
+Livré le 2026-12-15. Change OpenSpec archivé : [2026-12-15-asi-02-export-session-evidence-pack](../../openspec/changes/archive/2026-12-15-asi-02-export-session-evidence-pack/).

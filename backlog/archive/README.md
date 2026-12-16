@@ -2,3 +2,7 @@
 
 Items livrés et validés, déplacés depuis le backlog actif. Conserver leur ID et ajouter la date ainsi que le lien relatif vers le change OpenSpec archivé. 
 - [ASI-00 | Bootstrap du projet](asi-00-bootstrap-project.md) : livré le 2026-12-14.
+- [ASI-01 | Normaliser une session](asi-01-normalize-session-trace.md) : livré le 2026-12-15 ([change archivé](../../openspec/changes/archive/2026-12-15-asi-01-normalize-session-trace/)).
+- [ASI-02 | Exporter un Evidence Pack](asi-02-export-session-evidence-pack.md) : livré le 2026-12-15 ([change archivé](../../openspec/changes/archive/2026-12-15-asi-02-export-session-evidence-pack/)).
+- [ASI-03 | Améliorer le bilan de couverture](asi-03-report-event-coverage.md) : livré le 2026-12-15 ([change archivé](../../openspec/changes/archive/2026-12-15-asi-03-report-event-coverage/)).
+- [ASI-04 | Reconnaître les événements de contexte](asi-04-support-context-events.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-04-support-context-events/)).

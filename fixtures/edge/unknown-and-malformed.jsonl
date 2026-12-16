@@ -1,0 +1,9 @@
+{"type":"user","uuid":"00000000-0000-4000-8000-000000000001","parentUuid":null,"sessionId":"20000000-0000-4000-8000-000000000001","timestamp":"2026-12-11T10:00:01.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"role":"user","content":"Bonjour fictif"}}
+{ceci n est pas du json
+{"type":"progress","uuid":"x1","progress":{"type":"fictif"}}
+{"type":"nouveau-type","payload":"donnee fictive"}
+{"sans":"type"}
+[1,2,3]
+
+{"type":"user","uuid":"00000000-0000-4000-8000-000000000008","parentUuid":"00000000-0000-4000-8000-000000000007","sessionId":"20000000-0000-4000-8000-000000000001","timestamp":"2026-12-11T10:00:08.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"role":"user","content":42}}
+{"type":"assistant","uuid":"00000000-0000-4000-8000-000000000009","parentUuid":"00000000-0000-4000-8000-000000000008","sessionId":"20000000-0000-4000-8000-000000000001","timestamp":"2026-12-11T10:00:09.000Z","isSidechain":false,"version":"0.0.0-fixture","message":{"id":"msg_edge_9","role":"assistant","content":[{"type":"text","text":"Reponse fictive"}]}}

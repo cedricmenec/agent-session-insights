@@ -15,7 +15,7 @@ Ce backlog versionné contient les intentions d’évolution non terminées. Il 
 
 Le tableau ci-dessous est la source de vérité pour le statut et le responsable de chaque item actif. Reprendre uniquement un item en cours qui vous est attribué, après vérification du change associé ; sinon proposer le premier item disponible de la plus haute priorité, en tenant compte des dépendances et des responsabilités indicatives. Une dépendance est satisfaite si son item est livré et présent dans [archive/](archive/).
 
-Parcours de préparation : ASI-00, puis ASI-01 (organisateur). ASI-02 est la priorité de l’atelier. L’état réel de chaque item reste celui du tableau.
+Parcours de préparation : ASI-00 à ASI-04 livrés. L’état réel de chaque item reste celui du tableau.
 
 ## Items non terminés
 
@@ -23,10 +23,6 @@ L’ordre est indicatif ; P0 = nécessaire au parcours de base, P1 = enrichissem
 
 | ID | Intention | Priorité | Taille | Dépendances | Statut | Responsable | Change OpenSpec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ASI-01 | [Normaliser une session](asi-01-normalize-session-trace.md) | P0 | M | ASI-00 | À faire | Organisateur | Non créé |
-| ASI-02 | [Exporter un Evidence Pack](asi-02-export-session-evidence-pack.md) | P0 | M | ASI-01 | À faire | Atelier | Non créé |
-| ASI-03 | [Améliorer le bilan de couverture](asi-03-report-event-coverage.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
-| ASI-04 | [Reconnaître les événements de contexte](asi-04-support-context-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
 | ASI-05 | [Reconnaître les permissions](asi-05-support-permission-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
 | ASI-06 | [Reconnaître les événements Agent Skills](asi-06-support-skill-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
 | ASI-07 | [Reconnaître la planification](asi-07-support-planning-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
@@ -37,3 +33,4 @@ L’ordre est indicatif ; P0 = nécessaire au parcours de base, P1 = enrichissem
 | ASI-12 | [Découvrir les sessions locales](asi-12-discover-local-sessions.md) | P2 | M | ASI-01 | À faire | Suite | Non créé |
 | ASI-13 | [Faciliter la rétrospective](asi-13-add-retrospective-instructions.md) | P1 | S | ASI-02 | À faire | Atelier | Non créé |
 | ASI-14 | [Comparer les formats d’analyse](asi-14-compare-session-analysis-formats.md) | P1 | M | ASI-02, ASI-13 | À faire | Atelier | Non créé |
+| ASI-15 | [Étendre les types de contexte injecté reconnus](asi-15-extend-injected-context-types.md) | P1 | S | ASI-04 | À faire | Atelier | Non créé |
