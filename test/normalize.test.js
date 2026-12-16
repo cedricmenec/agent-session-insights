@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { parseJsonlBuffer, readJsonl } from '../src/read-jsonl.js';
-import { normalizeTranscript, serializeTrace, CATALOGUED_UNSUPPORTED_TYPES } from '../src/normalize.js';
+import { normalizeTranscript, serializeTrace, CATALOGUED_UNSUPPORTED_TYPES, CONTEXT_ATTACHMENT_TYPES } from '../src/normalize.js';
 
 const fixture = (p) => new URL(`../fixtures/${p}`, import.meta.url);
 const norm = (text, alias = 't.jsonl') => normalizeTranscript(parseJsonlBuffer(Buffer.from(text)), { fileAlias: alias });
@@ -92,6 +92,20 @@ test('types : not_supported_yet, unrecognized_type, missing_type, unexpected_con
   assert.equal(t.events[0].source.record_type, 'progress');
   assert.deepEqual(t.events[0].observed_payload.record_keys, ['type', 'a']);
   assert.equal(t.coverage.lines.unknown, 5);
+});
+
+test('ASI-15 : types étendus sans reprise de valeur, silent_turn_reminder écarté', () => {
+  const t = normFixture('edge/context-events.jsonl');
+  const sub = Object.fromEntries(t.coverage.subtypes.map((x) => [`${x.record_type}/${x.subtype}`, x]));
+  for (const type of ['instructions', 'date', 'model', 'deferred_tools_delta', 'agent_listing_delta']) assert.equal(sub[`attachment/${type}`].recognized, 1);
+  assert.equal(sub['attachment/silent_turn_reminder'].unknown, 1);
+  assert.equal(CONTEXT_ATTACHMENT_TYPES.length, 13);
+  assert.ok(!CONTEXT_ATTACHMENT_TYPES.includes('silent_turn_reminder'));
+  const json = JSON.stringify(t.events);
+  for (const v of ['FICTIF-instructions', '1999-01-01', 'modele-fictif-0', 'outil-fictif-a', 'agent-fictif-a', 'FICTIF-rappel']) assert.ok(!json.includes(v), v);
+  const u = t.events.find((e) => e.source.discriminator === 'silent_turn_reminder');
+  assert.equal(u.canonical_kind, 'unknown.record');
+  assert.equal(u.observed_payload.reason, 'unsupported_attachment_type');
 });
 
 test('la liste des types catalogués correspond au catalogue §2.1', () => {
@@ -398,7 +412,7 @@ test('résumé de compaction : context.compaction_summary, ni humain ni synthét
 });
 
 test('attachements d\'injection : un context.injected par type, sans contenu ni chemin', () => {
-  const types = ['hook_additional_context', 'nested_memory', 'file', 'compact_file_reference', 'edited_text_file', 'mcp_instructions_delta', 'session_context', 'environment'];
+  const types = ['hook_additional_context', 'nested_memory', 'file', 'compact_file_reference', 'edited_text_file', 'mcp_instructions_delta', 'session_context', 'environment', 'instructions', 'date', 'model', 'deferred_tools_delta', 'agent_listing_delta'];
   const t = norm(jl(...types.map((type) => att({ type, filename: '/chemin/SECRET', content: 'CONTENU-SECRET' }))));
   assert.deepEqual(t.events.map((e) => e.canonical_kind), types.map(() => 'context.injected'));
   assert.deepEqual(t.events.map((e) => e.observed_payload.attachment_type), types);
@@ -454,7 +468,7 @@ test('coverage : subtypes agrégés, block_types sans événements de contexte, 
 test('fixture context-events : événements et statuts attendus, sortie reproductible', () => {
   const t = normFixture('edge/context-events.jsonl');
   const count = (k) => t.events.filter((e) => e.canonical_kind === k).length;
-  assert.deepEqual([count('context.compacted'), count('context.compaction_summary'), count('context.injected'), count('unknown.record')], [3, 1, 9, 5]);
-  assert.equal(t.events.length, 21);
+  assert.deepEqual([count('context.compacted'), count('context.compaction_summary'), count('context.injected'), count('unknown.record')], [3, 1, 14, 6]);
+  assert.equal(t.events.length, 27);
   assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/context-events.jsonl')));
 });

@@ -18,4 +18,4 @@ Les types retenus sont reconnus comme contextes injectés avec leur provenance e
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Catalogue JSONL](../docs/reference/claude-code-event-catalog.md) · [ASI-04 archivé](archive/asi-04-support-context-events.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Catalogue JSONL](../../docs/reference/claude-code-event-catalog.md) · [ASI-04 archivé](asi-04-support-context-events.md)

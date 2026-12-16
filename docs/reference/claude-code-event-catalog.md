@@ -66,6 +66,8 @@ Références documentaires et empiriques : [C1], [C2], [C3], [C4], [C5]. Tous le
 | `cost-state` | Discriminant interne vraisemblablement lié à l'état de coûts. | `runtime.opaque_metadata` | P2 ; C, ne pas sommer ni interpréter sans fixture. |
 | Autre / absent | Type encore inconnu ou ligne sans discriminant exploitable. | `unknown.record` | P0 ; préserver localisateur, type, clés, taille et motif, sans fuite de contenu. |
 
+**Observé hors catalogue (session locale, ASI-15).** Un export réel a aussi montré les types racine `api-request`, `api-request-blob`, `api-request-route`, `api-request-shape`, `session-owner`, `tools-used` et `file-history-delta`, absents de ce tableau. Ils ressemblent à des métadonnées de transport ou de comptabilité internes, et comptent pour l'essentiel des lignes `unknown.record` (`unrecognized_type`). Leur sens n'est pas établi : ils ne sont volontairement ni ajoutés au tableau (ce qui les ferait passer en `not_supported_yet`) ni interprétés. Leur traitement (inconnu, exclu volontairement ou reconnu) reste à décider par un item dédié.
+
 ### 2.2 Interactions et blocs de messages
 
 Références documentaires et empiriques : [S2], [S7], [C1], [C2]. Les noms de blocs de l'API sont documentés sur cette API, leur présence dans un transcript est empirique. Examiner `message.content` sous forme de chaîne **ou** tableau ; un tableau peut mélanger plusieurs catégories.
@@ -120,7 +122,7 @@ Sources empiriques : [C1], [C2], [C3], [C4]. Ne pas présumer que les sous-types
 
 Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ; les descriptions C sont volontairement prudentes. L'injection d'un contexte ne prouve pas sa lecture attentive ni son utilisation effective.
 
-**Implémenté (ASI-04)** : `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context` et `environment` donnent `context.injected` (métadonnées seulement : type, taille, nom et événement de hook, identifiant d'appel ; ni contenu ni chemin). Les autres types restent `unknown.record` (`unsupported_attachment_type`) dans l'attente d'ASI-05 à ASI-08. Formes à confirmer sur traces réelles.
+**Implémenté (ASI-04, étendu par ASI-15)** : `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment` (ASI-04), puis `instructions`, `date`, `model`, `deferred_tools_delta` et `agent_listing_delta` (ASI-15) donnent `context.injected` (métadonnées seulement : type, taille, nom et événement de hook, identifiant d'appel ; ni contenu, ni chemin, ni valeur — identifiant de modèle, date, noms d'outils ou d'agents). Les autres types restent `unknown.record` (`unsupported_attachment_type`) dans l'attente d'ASI-05 à ASI-08. **`silent_turn_reminder` est volontairement écarté (ASI-15)** : observé sur un seul export, son sens (contexte ou signal de contrôle) n'est pas établi ; il reste `unsupported_attachment_type`. Formes à confirmer sur traces réelles.
 
 | `attachment.type` | Description | Données utiles / politique |
 | --- | --- | --- |
@@ -145,6 +147,8 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 | `task_status` | État de tâche remonté au contexte. | P0/P1 ; tâche, statut, résultat ou notification si présent. |
 | `todo_reminder` | Rappel lié à la liste de tâches (C). | P1 ; état minimal, ne pas compter comme nouvelle tâche. |
 | `ultrathink_effort` | Marqueur de niveau d'effort. | P2 ; présence seulement, pas de raisonnement. |
+| `instructions` | Instructions ajoutées au contexte par le harnais (observé, forme non confirmée ; ASI-15). | P1 ; taille seulement, jamais le contenu ; même réserve que `nested_memory`. |
+| `silent_turn_reminder` | Rappel interne observé sur un export réel (sens non établi). | Non reconnu (ASI-15) ; reste `unsupported_attachment_type`, visible dans les sous-types. |
 | `agent_listing_delta` | Variation de l'inventaire d'agents (C). | P1 ; noms/compteurs si autorisés, pas de lancement présumé. |
 | `mcp_instructions_delta` | Variation d'instructions MCP (C). | P1 ; provenance, exclure contenu complet. |
 | `environment` | Indication d'environnement (C). | P1 ; métadonnées non sensibles seulement. |
@@ -155,6 +159,8 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 | `date` | Information de date (C). | P2 ; date si présente. |
 | `credential_org` | Marqueur interne lié à l'organisation d'authentification (C). | X ; pas de contenu, identifiants ni secrets. |
 | `remote_session_change` | Signal de changement de session distante (C). | P2 ; état minimal, pas d'accès externe. |
+| `deferred_tools_record` | Enregistrement lié aux outils différés observé sur un export réel, très fréquent (`entries[]`, `toolInputCopies[]`) ; ressemble à de la comptabilité interne. | Non reconnu (ASI-15) ; sens non établi, à décider par un item dédié. |
+| `skill_mention` | Mention d'une skill observée sur un export réel (nom de skill) ; relève d'ASI-06. | P1 ; nom de skill, une mention n'est ni une activation ni une invocation. Non reconnu (ASI-06). |
 | `prompt_snapshot` | Instantané de prompt (C). | X ; ne pas restituer contenu brut, seulement présence/omission. |
 | Autre / absent | Attachement non identifié. | P0 `unknown.attachment_type` ; inventaire structurel, pas de dump brut. |
 

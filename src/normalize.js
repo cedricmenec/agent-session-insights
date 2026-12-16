@@ -29,7 +29,10 @@ export const CATALOGUED_UNSUPPORTED_TYPES = [
 /** Types d'enregistrements dont au moins un sous-type est pris en charge. */
 const SUPPORTED_TYPES = ['user', 'assistant', 'system', 'attachment'];
 
-/** Types d'attachements d'injection de contexte (ASI-04). Les autres domaines relèvent d'ASI-05 à ASI-08. */
+/**
+ * Types d'attachements d'injection de contexte (ASI-04, étendus par ASI-15). Les autres domaines relèvent d'ASI-05 à ASI-08.
+ * `silent_turn_reminder` est volontairement absent : son sens n'est pas établi (ASI-15).
+ */
 export const CONTEXT_ATTACHMENT_TYPES = [
   'hook_additional_context',
   'nested_memory',
@@ -39,6 +42,11 @@ export const CONTEXT_ATTACHMENT_TYPES = [
   'mcp_instructions_delta',
   'session_context',
   'environment',
+  'instructions',
+  'date',
+  'model',
+  'deferred_tools_delta',
+  'agent_listing_delta',
 ];
 
 /** Valeur courte et usuelle, seule reprise telle quelle depuis la trace dans les métadonnées de contexte. */

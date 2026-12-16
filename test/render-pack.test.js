@@ -354,8 +354,12 @@ test('contexte : rubrique « Contexte et compaction » remplie, limites conditio
   const cov = section(packOfFixture('edge/context-events.jsonl'), 'Couverture et limites');
   assert.match(cov, /Frontières de compaction : 3 · E10, E14, E15/);
   assert.match(cov, /Résumés de compaction : 1 · E11/);
-  assert.match(cov, /Contextes injectés : 9 · E02, E03, E04, E05, E06 \+4 autres/);
-  assert.match(cov, /Contextes injectés par type : `compact_file_reference` ×1, .*`hook_additional_context` ×2/);
+  assert.match(cov, /Contextes injectés : 14 · E02, E03, E04, E05, E06 \+9 autres/);
+  assert.match(cov, /`instructions` ×1/);
+  assert.match(cov, /`agent_listing_delta` ×1/);
+  assert.match(cov, /`silent_turn_reminder`/);
+  for (const v of ['FICTIF-instructions', '1999-01-01', 'modele-fictif-0', 'outil-fictif-a', 'agent-fictif-a', 'FICTIF-rappel']) assert.ok(!cov.includes(v), v);
+  assert.match(cov, /Contextes injectés par type : .*`compact_file_reference` ×1, .*`hook_additional_context` ×2/);
   assert.match(cov, /un résumé de compaction est un texte généré par le harnais : ce n'est ni un fait vérifié ni un message humain/);
   assert.match(cov, /l'historique antérieur à une frontière de compaction peut être absent ou partiel dans la source/);
   assert.match(cov, /un contexte injecté prouve que le harnais l'a ajouté, pas que l'agent l'a lu ou utilisé ; son contenu n'est pas repris/);

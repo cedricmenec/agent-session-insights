@@ -6,3 +6,4 @@ Items livrés et validés, déplacés depuis le backlog actif. Conserver leur ID
 - [ASI-02 | Exporter un Evidence Pack](asi-02-export-session-evidence-pack.md) : livré le 2026-12-15 ([change archivé](../../openspec/changes/archive/2026-12-15-asi-02-export-session-evidence-pack/)).
 - [ASI-03 | Améliorer le bilan de couverture](asi-03-report-event-coverage.md) : livré le 2026-12-15 ([change archivé](../../openspec/changes/archive/2026-12-15-asi-03-report-event-coverage/)).
 - [ASI-04 | Reconnaître les événements de contexte](asi-04-support-context-events.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-04-support-context-events/)).
+- [ASI-15 | Étendre les types de contexte injecté reconnus](asi-15-extend-injected-context-types.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-15-extend-injected-context-types/)).

@@ -33,4 +33,4 @@ L’ordre est indicatif ; P0 = nécessaire au parcours de base, P1 = enrichissem
 | ASI-12 | [Découvrir les sessions locales](asi-12-discover-local-sessions.md) | P2 | M | ASI-01 | À faire | Suite | Non créé |
 | ASI-13 | [Faciliter la rétrospective](asi-13-add-retrospective-instructions.md) | P1 | S | ASI-02 | À faire | Atelier | Non créé |
 | ASI-14 | [Comparer les formats d’analyse](asi-14-compare-session-analysis-formats.md) | P1 | M | ASI-02, ASI-13 | À faire | Atelier | Non créé |
-| ASI-15 | [Étendre les types de contexte injecté reconnus](asi-15-extend-injected-context-types.md) | P1 | S | ASI-04 | À faire | Atelier | Non créé |
+| ASI-16 | [Renommer la CLI en claude-session-insights](asi-16-rename-cli-claude-session-insights.md) | P1 | S | ASI-02 | À faire | Atelier | Non créé |
