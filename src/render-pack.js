@@ -15,6 +15,8 @@ const KIND_LABELS = {
   'context.compacted': 'Frontière de compaction',
   'context.compaction_summary': 'Résumé de compaction (texte généré par le harnais)',
   'context.injected': 'Contexte injecté par le harnais',
+  'permission.mode_observed': 'Mode de permission déclaré',
+  'permission.rules_observed': 'Règles de commande observées',
   'model.thinking_present': 'Raisonnement présent (non repris)',
   'unknown.record': 'Enregistrement non interprété',
   'unknown.content_block': 'Bloc non interprété',
@@ -33,10 +35,10 @@ const OUTCOME_LABELS = { success: 'succès', failure: 'échec', unknown: 'inconn
 
 const UNSUPPORTED_CAPABILITIES = [
   'coût et usage',
-  'permissions',
   'planification',
   'délégation',
   'temps actif',
+  'demandes et décisions de permission',
 ];
 
 const NONE = 'aucun';
@@ -164,6 +166,21 @@ function renderEntry(e, ref, ctx) {
       if (payload.hook_event !== null && payload.hook_event !== undefined) meta.push(`Événement de hook : ${inline(payload.hook_event)}`);
       if (payload.tool_use_id !== null && payload.tool_use_id !== undefined) meta.push(`Appel : ${inline(payload.tool_use_id)}`);
       meta.push('Contenu non repris : contexte injecté (métadonnées seulement)');
+      body = null;
+      break;
+
+    case 'permission.mode_observed': {
+      meta.push(`Mode : ${payload.permission_mode === null || payload.permission_mode === undefined ? '(non repris)' : inline(payload.permission_mode)}`);
+      const omitted = payload.metadata_omitted ?? [];
+      if (omitted.length > 0) meta.push(`Champs non repris : ${omitted.map(inline).join(', ')}`);
+      body = null;
+      break;
+    }
+
+    case 'permission.rules_observed':
+      meta.push(`Taille : ${payload.size_bytes} octets`);
+      if (payload.allowed_tools_count !== null && payload.allowed_tools_count !== undefined) meta.push(`Règles autorisées : ${payload.allowed_tools_count}`);
+      meta.push('Contenu non repris : règles de commande (métadonnées seulement)');
       body = null;
       break;
 
@@ -347,6 +364,8 @@ function renderCoverage(trace, refs) {
   out.push(`- Frontières de compaction : ${count('context.compacted')}`);
   out.push(`- Résumés de compaction : ${count('context.compaction_summary')}`);
   out.push(`- Contextes injectés : ${count('context.injected')}`);
+  out.push(`- Modes de permission déclarés : ${count('permission.mode_observed')}`);
+  out.push(`- Règles de commande observées : ${count('permission.rules_observed')}`);
   out.push(`- Appels d'outils : ${count('tool.requested')}`);
   out.push(`- Résultats d'outils : ${count('tool.result')}`);
   out.push(`- Raisonnements présents : ${count('model.thinking_present')}`);
@@ -405,6 +424,20 @@ function renderCoverage(trace, refs) {
   if (boundaries > 0) out.push('- Limite : l\'historique antérieur à une frontière de compaction peut être absent ou partiel dans la source.');
   if (injected > 0) out.push('- Limite : un contexte injecté prouve que le harnais l\'a ajouté, pas que l\'agent l\'a lu ou utilisé ; son contenu n\'est pas repris.');
   if (boundaries > 0 && summaries > 0) out.push('- Limite : aucun lien entre frontière et résumé n\'est déduit de leur proximité.');
+
+  out.push('', '### Permissions');
+  const modeRefs = events.flatMap((e, i) => (e.canonical_kind === 'permission.mode_observed'
+    ? [`${refs[i]} ${e.observed_payload?.permission_mode == null ? '(non repris)' : inline(e.observed_payload.permission_mode)}`]
+    : []));
+  const ruleRefs = refsOf((e) => e.canonical_kind === 'permission.rules_observed');
+  out.push(`- Modes de permission déclarés : ${modeRefs.length === 0 ? `0 (${NONE})` : `${modeRefs.length} · ${modeRefs.join(', ')}`}`);
+  out.push(`- Règles de commande observées : ${ruleRefs.length === 0 ? `0 (${NONE})` : `${ruleRefs.length}${refSuffix(ruleRefs)}`}`);
+  if (modeRefs.length > 0) {
+    out.push('- Limite : un mode de permission est un état déclaré, pas une décision sur un outil ni une action humaine.');
+    out.push('- Limite : aucun changement de mode n\'est déduit entre deux enregistrements.');
+  }
+  if (ruleRefs.length > 0) out.push('- Limite : les règles de commande observées ne sont pas reprises.');
+  out.push('- Limite : les demandes et décisions de permission ne sont pas extraites ; un refus d\'outil apparaît seulement comme résultat d\'outil avec son statut déclaré. Refus de permission, refus de hook et refus du modèle ne sont pas distingués par cette version.');
 
   const tc = coverage.tool_correlation;
   out.push('', '### Corrélation des outils');

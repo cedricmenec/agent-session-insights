@@ -111,7 +111,7 @@ test('ASI-15 : types étendus sans reprise de valeur, silent_turn_reminder écar
 test('la liste des types catalogués correspond au catalogue §2.1', () => {
   const doc = readFileSync(new URL('../docs/reference/claude-code-event-catalog.md', import.meta.url), 'utf8');
   const section = doc.split('### 2.1')[1].split('### 2.2')[0];
-  const types = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]).filter((t) => !['user', 'assistant', 'system', 'attachment'].includes(t));
+  const types = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]).filter((t) => !['user', 'assistant', 'system', 'attachment', 'permission-mode'].includes(t));
   assert.deepEqual([...CATALOGUED_UNSUPPORTED_TYPES].sort(), types.sort());
 });
 
@@ -292,7 +292,7 @@ test('invariants de conservation sur toutes les fixtures', () => {
     const tc = t.coverage.tool_correlation;
     const b = t.coverage.blocks;
     assert.equal(b.recognized + b.partially_recognized + b.unknown + b.intentionally_excluded,
-      t.events.filter((e) => ['user', 'assistant'].includes(e.source.record_type) && e.canonical_kind !== 'unknown.record').length, f);
+      t.events.filter((e) => ['user', 'assistant'].includes(e.source.record_type) && e.canonical_kind !== 'unknown.record' && e.canonical_kind !== 'permission.mode_observed').length, f);
     assert.ok(tc.paired >= 0);
   }
 });
@@ -471,4 +471,63 @@ test('fixture context-events : événements et statuts attendus, sortie reproduc
   assert.deepEqual([count('context.compacted'), count('context.compaction_summary'), count('context.injected'), count('unknown.record')], [3, 1, 14, 6]);
   assert.equal(t.events.length, 27);
   assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/context-events.jsonl')));
+});
+
+// --- ASI-05 : permissions ---------------------------------------------------
+
+test('fixture permission-events : modes, règles, auto_mode, refus non interprété', () => {
+  const t = normFixture('edge/permission-events.jsonl');
+  const modes = t.events.filter((e) => e.canonical_kind === 'permission.mode_observed');
+  assert.deepEqual(modes.map((e) => [e.event_id, e.source.record_type, e.source.discriminator, e.observed_payload.permission_mode, e.mapping_status]), [
+    ['L1#1', 'user', 'permissionMode', 'auto', 'recognized'],
+    ['L2#0', 'permission-mode', 'permission-mode', 'default', 'recognized'],
+    ['L3#0', 'permission-mode', 'permission-mode', 'plan', 'recognized'],
+    ['L4#0', 'permission-mode', 'permission-mode', null, 'partially_recognized'],
+    ['L5#0', 'permission-mode', 'permission-mode', null, 'partially_recognized'],
+    ['L6#1', 'user', 'permissionMode', null, 'partially_recognized'],
+  ]);
+  for (const e of modes) {
+    assert.deepEqual([e.actor, e.actor_confidence, e.evidence_basis, e.retention], ['harness', 'explicit', 'direct', 'metadata_only']);
+    if (e.observed_payload.permission_mode === null) assert.deepEqual(e.observed_payload.metadata_omitted, ['permissionMode']);
+  }
+  // valeur atypique non reprise
+  assert.ok(!JSON.stringify(t.events).includes('x'.repeat(200)));
+  // lignes : valeur invalide sur une ligne user => ligne partielle
+  const disp = Object.fromEntries(t.coverage.line_dispositions.map((d) => [d.line, d.status]));
+  assert.deepEqual([disp[1], disp[2], disp[4], disp[6]], ['recognized', 'recognized', 'partially_recognized', 'partially_recognized']);
+  // règles : comptage seulement, aucun texte de règle
+  const rules = t.events.filter((e) => e.canonical_kind === 'permission.rules_observed');
+  assert.deepEqual(rules.map((e) => [e.event_id, e.observed_payload.allowed_tools_count, e.mapping_status]), [['L7#0', 3, 'recognized'], ['L8#0', null, 'recognized']]);
+  assert.ok(!JSON.stringify(t.events).includes('echo fictif:'));
+  // auto_mode reste inconnu
+  const auto = t.events.find((e) => e.source.discriminator === 'auto_mode');
+  assert.equal(auto.canonical_kind, 'unknown.record');
+  assert.equal(auto.observed_payload.reason, 'unsupported_attachment_type');
+  assert.ok(!JSON.stringify(auto).includes('approvalWording'));
+  // refus en tool_result : reste un résultat, aucune décision
+  assert.equal(t.events.filter((e) => /^permission\.(requested|decided)$/.test(e.canonical_kind)).length, 0);
+  const res = t.events.find((e) => e.canonical_kind === 'tool.result');
+  assert.equal(res.outcome, 'failure');
+  // couverture : blocs inchangés, sous-types, types racine
+  assert.equal(t.coverage.blocks.recognized, 4);
+  assert.ok(!t.coverage.block_types.some((b) => b.role === 'permission-mode'));
+  assert.ok(!t.coverage.block_types.some((b) => b.role === 'user' && b.block_type === null));
+  const sub = Object.fromEntries(t.coverage.subtypes.map((x) => [`${x.record_type}/${x.subtype}`, x]));
+  assert.equal(sub['attachment/command_permissions'].recognized, 2);
+  assert.equal(sub['attachment/auto_mode'].unknown, 1);
+  const rt = t.coverage.record_types.find((x) => x.record_type === 'permission-mode');
+  assert.deepEqual([rt.catalogued, rt.lines, rt.recognized, rt.partially_recognized, rt.unknown], [true, 4, 2, 2, 0]);
+  assert.equal(t.schema_version, '1');
+  assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/permission-events.jsonl')));
+});
+
+test('ligne user sans permissionMode : aucun événement de permission', () => {
+  const t = norm(jl(user('bonjour')));
+  assert.equal(t.events.filter((e) => e.canonical_kind.startsWith('permission.')).length, 0);
+});
+
+test('permission-mode non pris en charge disparaît du motif not_supported_yet', () => {
+  const t = norm(jl({ type: 'permission-mode', permissionMode: 'default' }));
+  assert.equal(t.events[0].canonical_kind, 'permission.mode_observed');
+  assert.equal(t.coverage.lines.unknown, 0);
 });

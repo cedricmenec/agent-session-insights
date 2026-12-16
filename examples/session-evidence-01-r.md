@@ -182,6 +182,8 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Frontières de compaction : 0
 - Résumés de compaction : 0
 - Contextes injectés : 0
+- Modes de permission déclarés : 0
+- Règles de commande observées : 0
 - Appels d'outils : 6
 - Résultats d'outils : 6
 - Raisonnements présents : 0
@@ -246,6 +248,11 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Contextes injectés : 0 (aucun)
 - Contextes injectés par type : aucun
 
+### Permissions
+- Modes de permission déclarés : 0 (aucun)
+- Règles de commande observées : 0 (aucun)
+- Limite : les demandes et décisions de permission ne sont pas extraites ; un refus d'outil apparaît seulement comme résultat d'outil avec son statut déclaré. Refus de permission, refus de hook et refus du modèle ne sont pas distingués par cette version.
+
 ### Corrélation des outils
 - Appariés : 6
 - Appels sans résultat : 0 (aucun)
@@ -259,5 +266,5 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Troncature : aucune. Les contenus sont repris intégralement.
 
 ### Capacités non extraites par cette version
-- coût et usage, permissions, planification, délégation, temps actif : non extraits par cette version. Leur présence éventuelle dans la session n'est pas évaluée.
+- coût et usage, planification, délégation, temps actif, demandes et décisions de permission : non extraits par cette version. Leur présence éventuelle dans la session n'est pas évaluée.
 - Contexte : seuls la compaction et les types d'attachement d'injection de contexte listés dans « Sous-types » sont extraits ; les autres attachements et sous-types `system` ne sont pas interprétés.

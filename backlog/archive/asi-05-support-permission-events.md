@@ -14,4 +14,4 @@ Un lecteur distingue une décision observée d’une origine humaine ou automati
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Catalogue JSONL](../docs/reference/claude-code-event-catalog.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Catalogue JSONL](../../docs/reference/claude-code-event-catalog.md)

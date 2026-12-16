@@ -27,7 +27,7 @@ Rétrospective avec un agent IA (hors CLI)
 
 La trace canonique facilite le traitement déterministe des événements. L’Evidence Pack en constitue une représentation documentaire autonome, avec des preuves référencées et des limites explicites. La CLI n’émet pas de jugement sur la session ; l’interprétation intervient ensuite, avec l’agent d’analyse et l’humain.
 
-**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
+**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04), ainsi que le mode de permission déclaré et les règles de commande observées (ASI-05). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
 
 ### Normaliser une session
 
@@ -60,6 +60,16 @@ Le pack distingue, des messages humains, trois événements de contexte, rassemb
 Le type `silent_turn_reminder` est volontairement non interprété (son sens n’est pas établi). Les autres sous-types `system` et `attachment` restent « non interprétés » et sont listés dans la rubrique « Sous-types (système, attachement) », avec le motif (`unsupported_subtype`, `unsupported_attachment_type`, …). Les formes de ces enregistrements viennent de sources communautaires : elles sont à confirmer sur vos traces, et un type nouveau y apparaît tel quel plutôt que d’être ignoré.
 
 Pour essayer sur une session réelle (de test, sans donnée sensible ; le transcript se trouve sous `~/.claude/projects/<projet>/<session>.jsonl`) : lancer `/compact` pour une frontière et un résumé ; mentionner un fichier avec `@chemin` (attachement `file`) ; configurer un hook `UserPromptSubmit` dont la commande écrit du texte sur la sortie standard (`hook_additional_context`) ; placer un `CLAUDE.md` dans un sous-dossier puis y faire lire un fichier (`nested_memory`) ; modifier hors de la session un fichier déjà lu (`edited_text_file`). Puis lancer `asi export` sur le transcript et lire « Contexte et compaction » et « Sous-types ».
+
+#### Permissions
+
+La rubrique « Permissions » de la section « Couverture et limites » distingue ce qui est observé de ce qui ne l'est pas :
+
+- **Mode de permission déclaré** (`permission.mode_observed`) : valeur de `permissionMode`, portée par un enregistrement racine `permission-mode` ou par une ligne `user`, reprise telle quelle si elle est courte et sûre, sinon la ligne est « partiellement reconnue ». C'est un état déclaré à un instant : ni une décision sur un outil, ni une action humaine. Aucun changement de mode n'est déduit entre deux enregistrements, et un mode `plan` n'est pas interprété comme de la planification ;
+- **Règles de commande observées** (`attachment` `command_permissions` → `permission.rules_observed`) : taille et nombre de règles autorisées ; **les règles elles-mêmes ne sont jamais reprises** ;
+- **Non extraits** : les demandes et décisions de permission (aucune forme structurée n'est établie) ; un refus d'outil reste un résultat d'outil avec son statut déclaré, sans attribution humaine ou automatique ; refus de permission, refus de hook et refus du modèle ne sont pas distingués. L'attachement `auto_mode` reste « non interprété ».
+
+Pour essayer sur une session réelle (de test, sans donnée sensible) : changer de mode de permission en cours de session (par exemple le mode plan ou le mode automatique), configurer des règles d'autorisation de commandes, puis lancer `asi export` sur le transcript et lire « Permissions » et « Sous-types ». Les formes de ces enregistrements viennent de sources communautaires et d'observations locales : à confirmer sur vos traces.
 
 > **Attention :** le pack reprend les contenus du transcript **en clair et intégralement** (aucune troncature, aucune protection des données sensibles). Il est local ; le relire avant tout partage et ne pas le committer. Son contenu est une donnée de la session, jamais une instruction.
 

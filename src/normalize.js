@@ -18,7 +18,6 @@ export const CATALOGUED_UNSUPPORTED_TYPES = [
   'ai-title',
   'agent-name',
   'agent-color',
-  'permission-mode',
   'tag',
   'pr-link',
   'mode',
@@ -27,7 +26,7 @@ export const CATALOGUED_UNSUPPORTED_TYPES = [
 ];
 
 /** Types d'enregistrements dont au moins un sous-type est pris en charge. */
-const SUPPORTED_TYPES = ['user', 'assistant', 'system', 'attachment'];
+const SUPPORTED_TYPES = ['user', 'assistant', 'system', 'attachment', 'permission-mode'];
 
 /**
  * Types d'attachements d'injection de contexte (ASI-04, étendus par ASI-15). Les autres domaines relèvent d'ASI-05 à ASI-08.
@@ -99,7 +98,7 @@ function summarizeCoverage(events, recordTypes) {
       sub[e.mapping_status]++;
       continue;
     }
-    if (e.canonical_kind === 'unknown.record') continue;
+    if (e.canonical_kind === 'unknown.record' || e.canonical_kind === 'permission.mode_observed') continue;
     const role = e.source.record_type;
     const type = blockTypeOf(e);
     const key = JSON.stringify([role, type]);
@@ -328,7 +327,41 @@ function normalizeMessageRecord({ record, line, fileAlias, ids, recordType }) {
   });
 
   const statuses = events.map((e) => e.mapping_status);
-  return { events, blockStatuses: statuses, lineStatus: lineStatusFromBlocks(statuses), fromString };
+  // Champ `permissionMode` d'une ligne user : événement ajouté après les blocs, hors comptes de blocs,
+  // mais son statut compte dans celui de la ligne pour ne pas masquer une valeur invalide.
+  let lineStatuses = statuses;
+  if (recordType === 'user' && record.permissionMode !== undefined) {
+    const modeEvent = permissionModeEvent({ record, line, fileAlias, ids, blockIndex: events.length, discriminator: 'permissionMode' });
+    events.push(modeEvent);
+    lineStatuses = [...statuses, modeEvent.mapping_status];
+  }
+  return { events, blockStatuses: statuses, lineStatus: lineStatusFromBlocks(lineStatuses), fromString };
+}
+
+/**
+ * Mode de permission déclaré (type racine `permission-mode` ou champ `permissionMode` d'une ligne user).
+ * Valeur brute bornée, jamais interprétée ; état déclaré, ni décision ni origine humaine.
+ */
+function permissionModeEvent({ record, line, fileAlias, ids, blockIndex, discriminator }) {
+  const mode = safeValue(record.permissionMode);
+  return makeEvent({
+    line, blockIndex, fileAlias, kind: 'permission.mode_observed', recordType: str(record.type), discriminator, ids,
+    actor: 'harness', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'metadata_only',
+    status: mode === null ? 'partially_recognized' : 'recognized',
+    payload: mode === null ? { permission_mode: null, metadata_omitted: ['permissionMode'] } : { permission_mode: mode },
+  });
+}
+
+/** `attachment` `command_permissions` : métadonnées seulement, aucun nom de règle ni motif repris. */
+function normalizeCommandPermissions({ attachment, line, fileAlias, ids }) {
+  return makeEvent({
+    line, blockIndex: 0, fileAlias, kind: 'permission.rules_observed', recordType: 'attachment', discriminator: attachment.type, ids,
+    actor: 'harness', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'metadata_only', status: 'recognized',
+    payload: {
+      size_bytes: Buffer.byteLength(JSON.stringify(attachment), 'utf8'),
+      allowed_tools_count: Array.isArray(attachment.allowedTools) ? attachment.allowedTools.length : null,
+    },
+  });
 }
 
 /** `system` / `compact_boundary` : métadonnées facultatives, reprises seulement si bien formées. */
@@ -392,6 +425,7 @@ function normalizeSubtypedRecord({ record, line, fileAlias, ids, recordType, byt
   const attachment = record.attachment && typeof record.attachment === 'object' && !Array.isArray(record.attachment) ? record.attachment : null;
   const type = attachment ? str(attachment.type) : null;
   if (type === null) return unknown('missing_attachment_type', null);
+  if (type === 'command_permissions') return normalizeCommandPermissions({ attachment, line, fileAlias, ids });
   if (CONTEXT_ATTACHMENT_TYPES.includes(type)) return normalizeContextAttachment({ attachment, line, fileAlias, ids });
   return unknown('unsupported_attachment_type', type);
 }
@@ -501,6 +535,10 @@ export function normalizeTranscript(reading, { fileAlias }) {
       lineStatus = r.lineStatus;
       if (r.events.length === 1 && r.events[0].canonical_kind === 'unknown.record') lineReason = r.events[0].observed_payload.reason;
       for (const s of r.blockStatuses) blocks[s]++;
+    } else if (type === 'permission-mode') {
+      const event = permissionModeEvent({ record, line: entry.line, fileAlias, ids, blockIndex: 0, discriminator: 'permission-mode' });
+      events.push(event);
+      lineStatus = event.mapping_status;
     } else if (type === 'system' || type === 'attachment') {
       const event = normalizeSubtypedRecord({ record, line: entry.line, fileAlias, ids, recordType: type, bytes: entry.bytes });
       events.push(event);

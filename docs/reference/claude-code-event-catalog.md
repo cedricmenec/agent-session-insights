@@ -58,7 +58,7 @@ Références documentaires et empiriques : [C1], [C2], [C3], [C4], [C5]. Tous le
 | `ai-title` | Titre attribué automatiquement. | `session.title_generated` | P2 ; texte généré, pas intention humaine. |
 | `agent-name` | Nom attribué à un agent ou à la session selon le contexte. | `agent.identity_metadata` | P1 ; identifier le périmètre avant attribution. |
 | `agent-color` | Attribut d'affichage associé à un agent. | `agent.display_metadata` | P2 ; ignorer au rendu, compter. |
-| `permission-mode` | Enregistrement du mode de permission. | `permission.mode_observed` | P0 ; changement seulement si deux états comparables le prouvent. |
+| `permission-mode` | Enregistrement du mode de permission. | `permission.mode_observed` | P0 ; changement seulement si deux états comparables le prouvent. **Implémenté (ASI-05)** : valeur de `permissionMode` reprise si courte et sûre, jamais interprétée ; aucun changement déduit. Non observé en type racine sur la session réelle examinée (le champ `permissionMode` d'une ligne `user` l'a été : voir §2.5). |
 | `tag` | Étiquette associée à la session. | `session.tag_metadata` | P2 ; minimiser. |
 | `pr-link` | Association à une pull request. | `workspace.pr_linked` | P1 ; numéro/alias autorisé, ne prouve ni merge ni validation. |
 | `mode` | Indication de mode du harnais, sémantique dépendante du payload. | `runtime.mode_metadata` | P1 ; C, ne pas confondre automatiquement avec `permission-mode`. |
@@ -126,7 +126,8 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 
 | `attachment.type` | Description | Données utiles / politique |
 | --- | --- | --- |
-| `command_permissions` | Informations liées aux permissions de commandes (C). | P1 ; métadonnées de mode ou règle, jamais une décision humaine présumée. |
+| `command_permissions` | Informations liées aux permissions de commandes (C). | P1 ; métadonnées de mode ou règle, jamais une décision humaine présumée. **Implémenté (ASI-05)** : `permission.rules_observed` (nom de conception proposé par ASI-05, non issu d'une source) ; taille et nombre de `allowedTools` (tableau observé, vide, sur une session réelle) ; aucun nom de règle ni motif repris. |
+| `auto_mode` | Drapeaux booléens observés sur un export réel (`autoModeConsentFlow`, `bypass`, …) ; sens non établi. | Non reconnu (ASI-05) ; reste `unsupported_attachment_type`, visible dans les sous-types ; ne prouve ni décision ni origine automatique. |
 | `compact_file_reference` | Référence de fichier conservée dans un contexte compacté. | P1 ; alias/chemin, pas de lecture du fichier. |
 | `date_change` | Indication de changement de date. | P2 ; date, pas nouvelle session. |
 | `deferred_tools_delta` | Variation de l'ensemble des outils différés (C). | P1 ; noms autorisés, disponibilité != utilisation. |
@@ -168,9 +169,9 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 
 | Kind canonique | Signal nécessaire | Ce que l'on peut établir |
 | --- | --- | --- |
-| `permission.mode_observed` | `permission-mode`, `permissionMode` ou équivalent observé | Mode déclaré à un instant ; pas une décision sur un outil. |
-| `permission.requested` | Demande explicite observée dans le transcript | Une décision a été sollicitée ; résultat encore inconnu. |
-| `permission.decided` | Autorisation/refus et source explicites | Décision observée : humain, règle, hook, classifieur ou source inconnue. |
+| `permission.mode_observed` | `permission-mode`, `permissionMode` ou équivalent observé | Mode déclaré à un instant ; pas une décision sur un outil. **Implémenté (ASI-05)** : type racine `permission-mode` et champ `permissionMode` d'une ligne `user` (seule forme observée sur trace réelle, 1 ligne sur 21) ; autres porteurs à confirmer. |
+| `permission.requested` | Demande explicite observée dans le transcript | Une décision a été sollicitée ; résultat encore inconnu. **Non implémenté (ASI-05)** : aucune forme structurée observée ; un refus d'outil n'apparaît que comme `tool.result`. |
+| `permission.decided` | Autorisation/refus et source explicites | Décision observée : humain, règle, hook, classifieur ou source inconnue. **Non implémenté (ASI-05)** : aucune forme structurée observée ; un refus d'outil n'apparaît que comme `tool.result`. |
 | `tool.requested` | `tool_use` | Le modèle a demandé l'appel. |
 | `tool.started` | Signal explicite d'exécution | Le traitement a effectivement commencé. Ne pas déduire du seul `PreToolUse`. |
 | `tool.result` | Résultat apparié | Le système a rapporté un retour ; détailler son statut selon la preuve. |
