@@ -18,4 +18,4 @@ La trace distingue une invocation observable de la seule disponibilité ou injec
 
 ## Références
 
-[Product Intent Brief](../docs/product-intent-brief.md) · [Catalogue JSONL](../docs/reference/claude-code-event-catalog.md)
+[Product Intent Brief](../../docs/product-intent-brief.md) · [Catalogue JSONL](../../docs/reference/claude-code-event-catalog.md)

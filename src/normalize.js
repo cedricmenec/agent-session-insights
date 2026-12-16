@@ -29,7 +29,7 @@ export const CATALOGUED_UNSUPPORTED_TYPES = [
 const SUPPORTED_TYPES = ['user', 'assistant', 'system', 'attachment', 'permission-mode'];
 
 /**
- * Types d'attachements d'injection de contexte (ASI-04, étendus par ASI-15). Les autres domaines relèvent d'ASI-05 à ASI-08.
+ * Types d'attachements d'injection de contexte (ASI-04, étendus par ASI-15 et ASI-06 pour `skill_listing`). Les autres domaines relèvent d'ASI-07 et ASI-08.
  * `silent_turn_reminder` est volontairement absent : son sens n'est pas établi (ASI-15).
  */
 export const CONTEXT_ATTACHMENT_TYPES = [
@@ -46,6 +46,7 @@ export const CONTEXT_ATTACHMENT_TYPES = [
   'model',
   'deferred_tools_delta',
   'agent_listing_delta',
+  'skill_listing',
 ];
 
 /** Valeur courte et usuelle, seule reprise telle quelle depuis la trace dans les métadonnées de contexte. */
@@ -274,6 +275,24 @@ function classifyUserText(record) {
   return { kind: 'interaction.human_message', actor: 'human', confidence: 'heuristic', basis: 'derived', rule: 'user-text-default', discriminator: null };
 }
 
+/** Nom de skill d'un appel de l'outil `Skill` : `input.skill` borné, `null` sinon (ASI-06). */
+function skillNameOf(input) {
+  return input && typeof input === 'object' && !Array.isArray(input) ? safeValue(input.skill) : null;
+}
+
+/**
+ * Slash command saisie par l'humain (ASI-06). Seule exception à l'absence de recherche de balises :
+ * repérage ancré en début de texte, réservé à une provenance humaine explicite ; n'altère ni acteur ni confiance.
+ */
+const SLASH_COMMAND = /^<command-message>[^<]{0,128}<\/command-message>\s*<command-name>\/([A-Za-z0-9][A-Za-z0-9_.:-]{0,63})<\/command-name>/;
+function slashCommandOf(text, classification) {
+  if (classification.kind !== 'interaction.human_message' || classification.confidence !== 'explicit') return null;
+  const m = SLASH_COMMAND.exec(text);
+  if (m === null) return null;
+  const args = /<command-args>([^<]*)<\/command-args>/.exec(text.slice(m[0].length));
+  return { name: m[1], args_present: args !== null && args[1].trim() !== '', rule: 'slash-command-tags' };
+}
+
 function normalizeMessageRecord({ record, line, fileAlias, ids, recordType }) {
   const message = record.message && typeof record.message === 'object' ? record.message : null;
   const content = message ? message.content : undefined;
@@ -305,7 +324,7 @@ function normalizeMessageRecord({ record, line, fileAlias, ids, recordType }) {
         return makeEvent({ ...base, blockIndex: index, kind: 'interaction.agent_message', actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'full', status: 'recognized', payload: { text: block.text } });
       }
       if (type === 'tool_use') {
-        return makeEvent({ ...base, blockIndex: index, kind: 'tool.requested', discriminator: str(block.name), actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', outcome: 'unknown', retention: 'full', status: 'recognized', toolUseId: str(block.id), payload: { name: block.name ?? null, input: block.input ?? null } });
+        return makeEvent({ ...base, blockIndex: index, kind: 'tool.requested', discriminator: str(block.name), actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', outcome: 'unknown', retention: 'full', status: 'recognized', toolUseId: str(block.id), payload: { name: block.name ?? null, input: block.input ?? null, ...(block.name === 'Skill' ? { skill_name: skillNameOf(block.input) } : {}) } });
       }
       if (type === 'thinking' || type === 'redacted_thinking') {
         return makeEvent({ ...base, blockIndex: index, kind: 'model.thinking_present', discriminator: type, actor: 'assistant', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'excluded', status: 'intentionally_excluded' });
@@ -321,7 +340,8 @@ function normalizeMessageRecord({ record, line, fileAlias, ids, recordType }) {
     }
     if (type === 'text' && typeof block.text === 'string') {
       const c = classifyUserText(record);
-      return makeEvent({ ...base, blockIndex: index, kind: c.kind, discriminator: c.discriminator, actor: c.actor, actorConfidence: c.confidence, evidenceBasis: c.basis, rule: c.rule, retention: 'full', status: 'recognized', payload: { text: block.text } });
+      const slashCommand = slashCommandOf(block.text, c);
+      return makeEvent({ ...base, blockIndex: index, kind: c.kind, discriminator: c.discriminator, actor: c.actor, actorConfidence: c.confidence, evidenceBasis: c.basis, rule: c.rule, retention: 'full', status: 'recognized', payload: slashCommand === null ? { text: block.text } : { text: block.text, slash_command: slashCommand } });
     }
     return unknownBlockEvent(base, index, block, 'message.content');
   });
@@ -406,7 +426,49 @@ function normalizeContextAttachment({ attachment, line, fileAlias, ids }) {
       hook_name: safeValue(attachment.hookName),
       hook_event: safeValue(attachment.hookEvent),
       tool_use_id: safeValue(attachment.toolUseID),
+      // Inventaire de skills : seul le compte rapporté est repris, jamais les noms, empreintes ni contenu (ASI-06).
+      ...(attachment.type === 'skill_listing' ? { skill_count: isCount(attachment.skillCount) ? attachment.skillCount : null } : {}),
     },
+  });
+}
+
+/** `attachment` `skill_mention` : nom de skill borné seulement. Une mention n'est ni une activation ni une invocation. */
+function normalizeSkillMention({ attachment, line, fileAlias, ids }) {
+  const skillName = safeValue(attachment.skillName);
+  return makeEvent({
+    line, blockIndex: 0, fileAlias, kind: 'skill.mentioned', recordType: 'attachment', discriminator: attachment.type, ids,
+    actor: 'harness', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'metadata_only',
+    status: skillName === null ? 'partially_recognized' : 'recognized',
+    payload: { skill_name: skillName, metadata_omitted: skillName === null ? ['skillName'] : [] },
+  });
+}
+
+const MAX_SKILL_NAMES = 50;
+
+/** `attachment` `invoked_skills` : état rapporté par le harnais ; ni `path` ni `content`. */
+function normalizeInvokedSkills({ attachment, line, fileAlias, ids }) {
+  const omitted = [];
+  let count = null;
+  const names = [];
+  if (!Array.isArray(attachment.skills)) omitted.push('skills');
+  else {
+    count = attachment.skills.length;
+    let truncated = false;
+    let invalid = false;
+    for (const entry of attachment.skills) {
+      const name = entry && typeof entry === 'object' && !Array.isArray(entry) ? safeValue(entry.name) : null;
+      if (name === null) invalid = true;
+      else if (names.length < MAX_SKILL_NAMES) names.push(name);
+      else truncated = true;
+    }
+    if (invalid) omitted.push('skill_names');
+    if (truncated) omitted.push('skills_truncated');
+  }
+  return makeEvent({
+    line, blockIndex: 0, fileAlias, kind: 'skill.state_observed', recordType: 'attachment', discriminator: attachment.type, ids,
+    actor: 'harness', actorConfidence: 'explicit', evidenceBasis: 'direct', retention: 'metadata_only',
+    status: omitted.length > 0 ? 'partially_recognized' : 'recognized',
+    payload: { skill_count: count, skill_names: names, size_bytes: Buffer.byteLength(JSON.stringify(attachment), 'utf8'), metadata_omitted: omitted },
   });
 }
 
@@ -426,6 +488,8 @@ function normalizeSubtypedRecord({ record, line, fileAlias, ids, recordType, byt
   const type = attachment ? str(attachment.type) : null;
   if (type === null) return unknown('missing_attachment_type', null);
   if (type === 'command_permissions') return normalizeCommandPermissions({ attachment, line, fileAlias, ids });
+  if (type === 'skill_mention') return normalizeSkillMention({ attachment, line, fileAlias, ids });
+  if (type === 'invoked_skills') return normalizeInvokedSkills({ attachment, line, fileAlias, ids });
   if (CONTEXT_ATTACHMENT_TYPES.includes(type)) return normalizeContextAttachment({ attachment, line, fileAlias, ids });
   return unknown('unsupported_attachment_type', type);
 }

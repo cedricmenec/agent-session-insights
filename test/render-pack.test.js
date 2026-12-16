@@ -381,7 +381,7 @@ test('sous-types : statuts, références, types bornés, blocs exclus', () => {
   assert.match(cov, /- `system` \/ `compact_boundary` · 2 reconnus, 1 partiellement reconnu · E15/);
   assert.match(cov, /- `system` \/ `turn_duration` · 1 inconnu · E16/);
   assert.match(cov, /- `system` \/ \(sans sous-type\) · 1 inconnu · E17/);
-  assert.match(cov, /- `attachment` \/ `skill_listing` · 1 inconnu · E18/);
+  assert.match(cov, /- `attachment` \/ `plan_mode` · 1 inconnu · E18/);
   assert.match(cov, /- `attachment` \/ \(type non affiché : 123 caractères\) · 1 inconnu · E19/);
   assert.match(cov, /- `attachment` \/ `file` · 1 reconnu\n/);
   assert.ok(!cov.includes('type-fictif-tres-long'));
@@ -403,7 +403,7 @@ test('contexte : texte ressemblant à une instruction dans un résumé reste une
 
 test('permissions : session sans signal, rubrique vide et seule la limite permanente', () => {
   const cov = section(packOfFixture('session-01-r.jsonl'), 'Couverture et limites');
-  const perm = cov.slice(cov.indexOf('### Permissions'), cov.indexOf('### Corrélation des outils'));
+  const perm = cov.slice(cov.indexOf('### Permissions'), cov.indexOf('### Skills'));
   assert.match(perm, /- Modes de permission déclarés : 0 \(aucun\)\n- Règles de commande observées : 0 \(aucun\)\n/);
   assert.equal((perm.match(/- Limite :/g) ?? []).length, 1);
   assert.match(perm, /demandes et décisions de permission ne sont pas extraites/);
@@ -429,4 +429,52 @@ test('permissions : entrées sans corps, ordre de ligne, limites conditionnelles
   assert.match(cov, /les règles de commande observées ne sont pas reprises/);
   assert.match(cov, /Modes de permission déclarés : 6\n- Règles de commande observées : 2\n/);
   assert.doesNotMatch(pack, /%/);
+});
+
+// --- ASI-06 : skills --------------------------------------------------------
+
+test('skills : session sans signal, rubrique vide et seule la limite permanente', () => {
+  const cov = section(packOfFixture('session-01-r.jsonl'), 'Couverture et limites');
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  for (const label of ['Inventaires de skills', 'Mentions de skill', "Invocations par l'outil Skill", 'Slash commands humaines', 'États de skills invoquées']) {
+    assert.match(sk, new RegExp(`- ${label} : 0 \\(aucun\\)`));
+  }
+  assert.equal((sk.match(/- Limite :/g) ?? []).length, 1);
+  assert.match(sk, /Aucun lien n'est déduit|aucun lien n'est déduit entre inventaire, mention, invocation, slash command/);
+  assert.match(sk, /signaux de skills dynamiques ne sont pas extraits/);
+  assert.ok(cov.indexOf('### Permissions') < cov.indexOf('### Skills'));
+});
+
+test('skills : entrées sans corps, indications, familles séparées sans total, limites conditionnelles', () => {
+  const pack = packOfFixture('edge/skill-events.jsonl');
+  assert.equal(entries(pack).length, traceOfFixture('edge/skill-events.jsonl').events.length);
+  assert.match(pack, /### E05 · Mention de skill\n- Événement : `L5#0` · Origine : harnais · Skill : `fictive:demo`\n/);
+  assert.match(pack, /### E06 · Mention de skill\n- Événement : `L6#0` · Origine : harnais · Skill : \(non repris\) · Champs non repris : `skillName`\n/);
+  assert.match(pack, /### E08 · État des skills invoquées \(rapporté par le harnais\)\n- .*Skills : 2 · Noms : `fictive:alpha`, `fictive:beta` · .*Contenu non repris : contenu et chemins des skills \(métadonnées seulement\)\n/);
+  assert.match(pack, /Skills listées : 2 \(rapportées par la source\) · Contenu non repris : contexte injecté \(métadonnées seulement\)/);
+  assert.match(pack, /Outil : `Skill` · Appel : `toolu_skill_1` · Skill invoquée par l'outil : `fictive:demo` · Résultat : E13/);
+  assert.match(pack, /Skill invoquée par l'outil : \(nom non repris\)/);
+  assert.match(pack, /Origine : humain · Slash command : `\/fictive:demo` \(repérée par balises ; nature non établie\) · Arguments : présents\n/);
+  const cov = section(pack, 'Couverture et limites');
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  assert.match(sk, /- Inventaires de skills : 3 · E02, E03, E04\n- Skills listées rapportées par inventaire : E02 2, E03 \(non rapporté\), E04 \(non rapporté\)/);
+  assert.match(sk, /- Mentions de skill : 3 · E05, E06, E07\n- Mentions par nom : `fictive:demo` ×1, \(non repris\) ×2/);
+  assert.match(sk, /- Invocations par l'outil Skill : 3 · E12, E15, E17/);
+  assert.match(sk, /- Slash commands humaines : 2 · E19, E20\n- Slash commands par nom : `fictive:demo` ×2/);
+  assert.match(sk, /- États de skills invoquées : 4 · E08, E09, E10, E11/);
+  assert.equal((sk.match(/- Limite :/g) ?? []).length, 6);
+  assert.doesNotMatch(sk, /Total/i);
+  assert.match(cov, /- Mentions de skill : 3\n- États de skills invoquées : 4\n- Appels de l'outil Skill : 3\n- Slash commands humaines : 2\n/);
+  // aucune valeur fictive de contenu
+  for (const secret of ['digest-fictif', 'INVENTAIRE FICTIF', 'CHEMIN-FICTIF', 'CORPS FICTIF', 'arguments fictifs\n']) assert.ok(!pack.replace(/<command-args>arguments fictifs<\/command-args>/g, '').includes(secret), secret);
+  assert.ok(!pack.includes('m'.repeat(200)));
+});
+
+test('skills : slash command seule, sans appel de l\'outil', () => {
+  const pack = renderEvidencePack(traceOfText(jsonl(user('<command-message>x</command-message>\n<command-name>/x</command-name>', { origin: { kind: 'human' } }))));
+  const cov = section(pack, 'Couverture et limites');
+  const sk = cov.slice(cov.indexOf('### Skills'), cov.indexOf('### Corrélation des outils'));
+  assert.match(sk, /- Invocations par l'outil Skill : 0 \(aucun\)/);
+  assert.match(sk, /nature \(skill, commande personnalisée ou intégrée\) n'est pas établie/);
+  assert.doesNotMatch(sk, /invocation par l'outil prouve/);
 });

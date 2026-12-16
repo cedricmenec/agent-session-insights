@@ -110,7 +110,7 @@ Le système SHALL exprimer `timestamp` en ISO 8601 UTC lorsque la valeur brute e
 - **THEN** l'ordre de `sequence` reste l'ordre des lignes
 
 ### Requirement: Les acteurs sont attribués avec leur niveau de confiance
-Le système SHALL attribuer `actor` et `actor_confidence` selon des champs structurels : un bloc `tool_result` donne `tool.result` (acteur `tool`) et SHALL ne jamais être classé comme message humain ; un texte `user` avec `origin.kind = "human"` donne `interaction.human_message` (acteur `human`, confiance `explicit`) ; un texte `user` sans `origin`, sans `isMeta` et sans `isCompactSummary` donne `interaction.human_message` avec la confiance `heuristic`, `evidence_basis = "derived"` et `classification_rule = "user-text-default"` ; un texte `user` avec `isCompactSummary` vrai donne `context.compaction_summary` (acteur `harness`) ; un texte `user` avec `isMeta` vrai donne `interaction.synthetic_message` (acteur `harness`) ; un texte `user` avec un `origin.kind` autre que `human` donne `interaction.synthetic_message` (acteur `external`) et conserve la valeur brute dans `source.discriminator` ; un bloc `text` d'un `assistant` donne `interaction.agent_message` ; un `tool_use` donne `tool.requested`. Le système SHALL ne pas rechercher de balises textuelles pour qualifier l'origine d'un message.
+Le système SHALL attribuer `actor` et `actor_confidence` selon des champs structurels : un bloc `tool_result` donne `tool.result` (acteur `tool`) et SHALL ne jamais être classé comme message humain ; un texte `user` avec `origin.kind = "human"` donne `interaction.human_message` (acteur `human`, confiance `explicit`) ; un texte `user` sans `origin`, sans `isMeta` et sans `isCompactSummary` donne `interaction.human_message` avec la confiance `heuristic`, `evidence_basis = "derived"` et `classification_rule = "user-text-default"` ; un texte `user` avec `isCompactSummary` vrai donne `context.compaction_summary` (acteur `harness`) ; un texte `user` avec `isMeta` vrai donne `interaction.synthetic_message` (acteur `harness`) ; un texte `user` avec un `origin.kind` autre que `human` donne `interaction.synthetic_message` (acteur `external`) et conserve la valeur brute dans `source.discriminator` ; un bloc `text` d'un `assistant` donne `interaction.agent_message` ; un `tool_use` donne `tool.requested`. Le système SHALL ne pas rechercher de balises textuelles pour qualifier l'origine d'un message ; la seule exception est le repérage d'une slash command décrit par l'exigence « Les slash commands humaines sont repérées sans modifier l'attribution », qui ne modifie ni l'acteur, ni la confiance, ni le `canonical_kind`.
 
 #### Scenario: Résultat d'outil jamais humain
 - **WHEN** une ligne `user` contient un bloc `tool_result`
@@ -201,7 +201,7 @@ Le système SHALL apparier chaque `tool.requested` et chaque `tool.result` exclu
 - **THEN** elles ne sont pas appariées entre elles
 
 ### Requirement: Le contenu des résultats d'outils et leur statut sont rapportés sans interprétation
-Le système SHALL exprimer `observed_payload` d'un `tool.result` sous la forme `{ content_text, omitted_blocks }`. Si `content` est une chaîne, `content_text` la reprend inchangée. Si c'est un tableau, `content_text` concatène les textes des blocs `text` séparés par un saut de ligne et `omitted_blocks` liste `{ index, type }` pour les autres blocs, sans leur contenu ; l'événement et sa ligne SHALL alors être `partially_recognized`. `outcome` SHALL valoir `failure` si `is_error` est `true`, `success` si `is_error` est `false` et `unknown` s'il est absent. `outcome = "success"` n'établit que le statut déclaré par l'outil. Pour un `tool.requested`, `observed_payload` SHALL être `{ name, input }`.
+Le système SHALL exprimer `observed_payload` d'un `tool.result` sous la forme `{ content_text, omitted_blocks }`. Si `content` est une chaîne, `content_text` la reprend inchangée. Si c'est un tableau, `content_text` concatène les textes des blocs `text` séparés par un saut de ligne et `omitted_blocks` liste `{ index, type }` pour les autres blocs, sans leur contenu ; l'événement et sa ligne SHALL alors être `partially_recognized`. `outcome` SHALL valoir `failure` si `is_error` est `true`, `success` si `is_error` est `false` et `unknown` s'il est absent. `outcome = "success"` n'établit que le statut déclaré par l'outil. Pour un `tool.requested`, `observed_payload` SHALL être `{ name, input }`, et `{ name, input, skill_name }` lorsque `name` vaut `Skill`, où `skill_name` est `input.skill` repris uniquement s'il s'agit d'une chaîne conforme à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, `null` sinon (y compris si `input` n'est pas un objet). La clé `skill_name` SHALL être absente pour les autres outils. L'événement conserve son `canonical_kind`, son `tool_use_id`, son `outcome` et sa corrélation avec le résultat ; aucun événement supplémentaire n'est produit. Le statut du résultat d'une skill (par exemple « Launching skill ») reste le statut déclaré par l'outil.
 
 #### Scenario: Résultat en échec rapporté
 - **WHEN** un `tool_result` porte `is_error: true`
@@ -219,6 +219,19 @@ Le système SHALL exprimer `observed_payload` d'un `tool.result` sous la forme `
 #### Scenario: Entrée d'outil conservée
 - **WHEN** un `tool_use` `Bash` a pour `input` `{"command":"npm test"}`
 - **THEN** `observed_payload` vaut `{ "name": "Bash", "input": { "command": "npm test" } }`
+
+#### Scenario: Appel de l'outil Skill
+- **WHEN** un `tool_use` `Skill` a pour `input` `{"skill":"fictive:demo","args":"x"}` et est suivi de son `tool_result`
+- **THEN** `observed_payload` vaut `{ "name": "Skill", "input": { "skill": "fictive:demo", "args": "x" }, "skill_name": "fictive:demo" }`
+- **AND** l'événement reste un `tool.requested` apparié à son résultat, sans événement supplémentaire
+
+#### Scenario: Appel Skill sans nom exploitable
+- **WHEN** un `tool_use` `Skill` a pour `input` `{"skill":"nom avec espaces"}` ou n'a pas d'`input` objet
+- **THEN** `skill_name` vaut `null` et l'événement reste `recognized`
+
+#### Scenario: Autre outil
+- **WHEN** un `tool_use` `Bash` est normalisé
+- **THEN** son `observed_payload` ne contient pas la clé `skill_name`
 
 ### Requirement: Les sessions du fichier sont recensées
 Le système SHALL publier dans `sessions` la liste, dans l'ordre d'apparition et sans doublon, des `sessionId` rencontrés, et SHALL accepter plusieurs sessions dans un même fichier sans erreur. Le périmètre d'agent SHALL être conservé tel quel (`agent_id`, `is_sidechain`) sans interprétation.
@@ -268,8 +281,8 @@ Le système SHALL publier dans `coverage`, en plus des clés existantes (qui res
 - **AND** la somme des statuts de `block_types` reste égale à `coverage.blocks`
 
 #### Scenario: Agrégat par sous-type
-- **WHEN** la source contient une `compact_boundary` bien formée, une `compact_boundary` aux métadonnées malformées, deux attachements `file`, un attachement `skill_listing` et un `system` sans sous-type
-- **THEN** `coverage.subtypes` contient `attachment/file` avec `events: 2, recognized: 2`, `attachment/skill_listing` avec `events: 1, unknown: 1`, `system/compact_boundary` avec `events: 2, recognized: 1, partially_recognized: 1` et `system/null` avec `events: 1, unknown: 1`
+- **WHEN** la source contient une `compact_boundary` bien formée, une `compact_boundary` aux métadonnées malformées, deux attachements `file`, un attachement `plan_mode` et un `system` sans sous-type
+- **THEN** `coverage.subtypes` contient `attachment/file` avec `events: 2, recognized: 2`, `attachment/plan_mode` avec `events: 1, unknown: 1`, `system/compact_boundary` avec `events: 2, recognized: 1, partially_recognized: 1` et `system/null` avec `events: 1, unknown: 1`
 - **AND** la somme des `events` de `subtypes` pour `system` est égale à `lines` de l'entrée `system` de `record_types`
 
 #### Scenario: Invariants sur les cas limites
@@ -322,7 +335,7 @@ Le système SHALL produire, pour un texte `user` portant `isCompactSummary` vrai
 - **AND** `parent_uuid` du résumé est copié tel quel
 
 ### Requirement: Les attachements d'injection de contexte sont reconnus sans reprendre leur contenu
-Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` est l'un de `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment`, `instructions`, `date`, `model`, `deferred_tools_delta` et `agent_listing_delta`, un unique événement `context.injected` (`L<ligne>#0`) `recognized`, avec `source.record_type = "attachment"`, `source.discriminator` égal au type d'attachement, l'acteur `harness`, `actor_confidence = "explicit"`, `evidence_basis = "direct"`, `retention = "metadata_only"` et les identifiants de la ligne recopiés. Son `observed_payload` SHALL être `{ attachment_type, size_bytes, hook_name, hook_event, tool_use_id }` : `size_bytes` est la taille en octets UTF-8 de l'objet `attachment` sérialisé en JSON compact ; `hook_name`, `hook_event` et `tool_use_id` proviennent de `attachment.hookName`, `attachment.hookEvent` et `attachment.toolUseID` et ne SHALL être repris que s'ils sont des chaînes conformes à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, sinon `null`. Aucun contenu, chemin, texte, valeur (identifiant de modèle, date, noms d'outils ou d'agents) ou clé de l'attachement autre que ceux-ci ne SHALL être repris. Un événement `context.injected` SHALL ne jamais être un message humain et n'établit pas que l'agent a lu ou utilisé le contexte.
+Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` est l'un de `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment`, `instructions`, `date`, `model`, `deferred_tools_delta`, `agent_listing_delta` et `skill_listing`, un unique événement `context.injected` (`L<ligne>#0`) `recognized`, avec `source.record_type = "attachment"`, `source.discriminator` égal au type d'attachement, l'acteur `harness`, `actor_confidence = "explicit"`, `evidence_basis = "direct"`, `retention = "metadata_only"` et les identifiants de la ligne recopiés. Son `observed_payload` SHALL être `{ attachment_type, size_bytes, hook_name, hook_event, tool_use_id }` : `size_bytes` est la taille en octets UTF-8 de l'objet `attachment` sérialisé en JSON compact ; `hook_name`, `hook_event` et `tool_use_id` proviennent de `attachment.hookName`, `attachment.hookEvent` et `attachment.toolUseID` et ne SHALL être repris que s'ils sont des chaînes conformes à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, sinon `null`. Pour `skill_listing` uniquement, le payload SHALL aussi contenir `skill_count`, valeur de `attachment.skillCount` reprise si c'est un entier supérieur ou égal à zéro, `null` sinon ; cette clé SHALL être absente pour les autres types. Aucun contenu, chemin, texte, valeur (identifiant de modèle, date, noms d'outils, d'agents ou de skills, empreintes) ou clé de l'attachement autre que ceux-ci ne SHALL être repris. Un événement `context.injected` SHALL ne jamais être un message humain et n'établit pas que l'agent a lu ou utilisé le contexte.
 
 #### Scenario: Contexte ajouté par un hook
 - **WHEN** une ligne `attachment` porte `attachment: { type: "hook_additional_context", hookName: "SessionStart:startup", hookEvent: "SessionStart", toolUseID: "toolu_1", content: ["consigne fictive"] }`
@@ -331,8 +344,8 @@ Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` e
 - **AND** `size_bytes` est un entier strictement positif
 
 #### Scenario: Chaque type de l'ensemble
-- **WHEN** treize lignes `attachment` portent chacune un type de l'ensemble
-- **THEN** elles produisent treize événements `context.injected` `recognized`
+- **WHEN** quatorze lignes `attachment` portent chacune un type de l'ensemble
+- **THEN** elles produisent quatorze événements `context.injected` `recognized`
 - **AND** aucun n'est un message humain
 
 #### Scenario: Types ajoutés sans reprise de valeur
@@ -343,6 +356,15 @@ Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` e
 #### Scenario: Valeur de hook non conforme
 - **WHEN** `hookName` contient un saut de ligne ou dépasse 64 caractères
 - **THEN** `hook_name` vaut `null` et l'événement reste `recognized`
+
+#### Scenario: Inventaire de skills
+- **WHEN** une ligne `attachment` porte `attachment: { type: "skill_listing", skillCount: 2, names: ["fictive:a", "fictive:b"], digests: ["d1", "d2"], content: "inventaire fictif" }`
+- **THEN** l'événement est `context.injected` `recognized` avec `attachment_type = "skill_listing"` et `skill_count = 2`
+- **AND** ni les noms, ni les empreintes, ni le texte d'inventaire n'apparaissent dans l'événement
+
+#### Scenario: Inventaire sans compte exploitable
+- **WHEN** `skillCount` est absent, négatif ou non entier
+- **THEN** `skill_count` vaut `null` et l'événement reste `recognized`
 
 ### Requirement: Les sous-types non pris en charge sont signalés avec leur sous-type brut
 Le système SHALL traiter une ligne `system` dont `subtype` n'est pas `compact_boundary` comme `unknown` avec un événement `unknown.record` de motif `unsupported_subtype` si `subtype` est une chaîne, `missing_subtype` sinon. Il SHALL traiter une ligne `attachment` dont `attachment.type` est une chaîne hors de l'ensemble d'injection de contexte comme `unknown` avec le motif `unsupported_attachment_type`, et une ligne `attachment` sans `attachment` objet ou sans `type` chaîne comme `unknown` avec le motif `missing_attachment_type`. Pour ces événements, `source.discriminator` SHALL valoir la chaîne brute du sous-type lorsqu'elle existe et `null` sinon, et l'événement SHALL conserver les clés de premier niveau et la taille de la ligne sans contenu. Ces lignes SHALL compter pour une ligne `unknown` et un événement `unknown`.
@@ -356,8 +378,8 @@ Le système SHALL traiter une ligne `system` dont `subtype` n'est pas `compact_b
 - **THEN** elle est `unknown` avec le motif `missing_subtype` et `source.discriminator = null`
 
 #### Scenario: Attachement d'un autre domaine
-- **WHEN** une ligne `attachment` porte `attachment: { type: "skill_listing" }`
-- **THEN** elle est `unknown` avec le motif `unsupported_attachment_type` et `source.discriminator = "skill_listing"`
+- **WHEN** une ligne `attachment` porte `attachment: { type: "plan_mode" }`
+- **THEN** elle est `unknown` avec le motif `unsupported_attachment_type` et `source.discriminator = "plan_mode"`
 
 #### Scenario: Attachement sans type
 - **WHEN** une ligne `attachment` n'a pas de champ `attachment` objet
@@ -434,4 +456,66 @@ Le système SHALL ne produire aucun événement `permission.requested` ni `permi
 - **WHEN** un `tool_result` en erreur contient un texte indiquant un refus de permission
 - **THEN** il reste un `tool.result` de statut déclaré en erreur
 - **AND** aucun événement `permission.*` n'est produit pour cet appel
+
+### Requirement: Les mentions de skill sont reconnues sans valoir invocation
+Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` vaut `skill_mention`, un unique événement `skill.mentioned` (`L<ligne>#0`) avec `source.record_type = "attachment"`, `source.discriminator = "skill_mention"`, l'acteur `harness`, `actor_confidence = "explicit"`, `evidence_basis = "direct"` et `retention = "metadata_only"`. Son `observed_payload` SHALL être `{ skill_name, metadata_omitted }` : `skill_name` est `attachment.skillName` repris uniquement s'il s'agit d'une chaîne conforme à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, sinon `null` avec `metadata_omitted = ["skillName"]` et un événement et une ligne `partially_recognized` ; `metadata_omitted` vaut `[]` par défaut. Aucune autre clé de l'attachement ne SHALL être reprise. Une mention SHALL ne jamais être traitée comme une activation ni une invocation, et le système SHALL ne la relier ni au message qui la précède, ni à un appel `Skill` qui la suit.
+
+#### Scenario: Mention bien formée
+- **WHEN** une ligne `attachment` porte `attachment: { type: "skill_mention", skillName: "fictive:demo" }`
+- **THEN** l'événement est `skill.mentioned` `recognized` avec `skill_name = "fictive:demo"` et `metadata_omitted = []`
+- **AND** `coverage.subtypes` contient `attachment/skill_mention` avec `recognized: 1`
+
+#### Scenario: Mention sans nom exploitable
+- **WHEN** `skillName` est absent, numérique ou contient un saut de ligne
+- **THEN** l'événement est `skill.mentioned` `partially_recognized` avec `skill_name = null` et `metadata_omitted = ["skillName"]`
+
+#### Scenario: Aucun lien par proximité
+- **WHEN** une mention de `fictive:demo` suit un message humain et précède un appel `Skill` de `fictive:demo`
+- **THEN** aucun champ des trois événements ne désigne les autres (`parent_uuid` copié tel quel)
+- **AND** aucun événement n'est produit pour la mention en dehors de `skill.mentioned`
+
+### Requirement: L'état des skills invoquées est reconnu sans reprendre contenu ni chemin
+Le système SHALL produire, pour une ligne `attachment` dont `attachment.type` vaut `invoked_skills`, un unique événement `skill.state_observed` (`L<ligne>#0`) avec `source.record_type = "attachment"`, `source.discriminator = "invoked_skills"`, l'acteur `harness`, `actor_confidence = "explicit"`, `evidence_basis = "direct"` et `retention = "metadata_only"`. Son `observed_payload` SHALL être `{ skill_count, skill_names, size_bytes, metadata_omitted }` : `skill_count` est la longueur du tableau `attachment.skills` ; `skill_names` liste, dans l'ordre du tableau et au plus 50, les `name` conformes à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$` ; `size_bytes` est la taille en octets UTF-8 de l'objet `attachment` sérialisé en JSON compact. Si `skills` n'est pas un tableau, `skill_count` vaut `null`, `skill_names` vaut `[]` et `metadata_omitted` contient `skills`. Si une entrée n'est pas un objet ou a un `name` absent ou non conforme, `metadata_omitted` contient `skill_names`. Si plus de 50 noms conformes existent, `metadata_omitted` contient `skills_truncated`. Tout champ omis SHALL rendre l'événement et la ligne `partially_recognized`. Les clés `path` et `content` des entrées, et toute autre clé, ne SHALL jamais être reprises. Cet événement est un état rapporté par le harnais : il ne SHALL pas être compté comme une invocation.
+
+#### Scenario: État bien formé
+- **WHEN** une ligne `attachment` porte `attachment: { type: "invoked_skills", skills: [{ name: "fictive:a", path: "projectSettings:fictive:a", content: "corps fictif" }, { name: "fictive:b", path: "p", content: "c" }] }`
+- **THEN** l'événement est `skill.state_observed` `recognized` avec `skill_count = 2`, `skill_names = ["fictive:a", "fictive:b"]` et `metadata_omitted = []`
+- **AND** ni `projectSettings:fictive:a` ni `corps fictif` n'apparaissent dans l'événement
+
+#### Scenario: Skills mal formées
+- **WHEN** `skills` n'est pas un tableau, ou une entrée a un `name` non conforme
+- **THEN** l'événement est `partially_recognized` avec les noms omis listés dans `metadata_omitted` (`skills` ou `skill_names`)
+
+#### Scenario: Plus de cinquante noms
+- **WHEN** `skills` contient 60 entrées conformes
+- **THEN** `skill_count = 60`, `skill_names` contient 50 noms et `metadata_omitted` contient `skills_truncated`
+
+### Requirement: Les slash commands humaines sont repérées sans modifier l'attribution
+Le système SHALL ajouter `slash_command = { name, args_present, rule }` à l'`observed_payload` d'un `interaction.human_message` si, et seulement si, la provenance de la ligne est explicite (`origin.kind = "human"`) et si le texte du bloc commence par `<command-message>` suivi d'au plus 128 caractères hors `<`, `</command-message>`, d'éventuels espaces, puis `<command-name>/nom</command-name>` où `nom` est conforme à `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`. `name` SHALL valoir `nom` sans la barre oblique ; `args_present` SHALL valoir `true` si une balise `<command-args>` non vide suit, `false` sinon, sans reprendre les arguments ; `rule` SHALL valoir `slash-command-tags`. La clé `slash_command` SHALL être absente dans tous les autres cas, notamment si les balises ne sont pas en début de texte ou si la provenance est heuristique. Le repérage SHALL ne modifier ni `canonical_kind`, ni `actor`, ni `actor_confidence`, ni `evidence_basis`, ni `retention`, et SHALL ne produire aucun événement supplémentaire. Le système SHALL ne pas établir la nature de la commande (skill, commande personnalisée ou intégrée) ni la relier au message qui la suit.
+
+#### Scenario: Slash command avec arguments
+- **WHEN** une ligne `user` à `origin.kind = "human"` a pour contenu `<command-message>fictive:demo</command-message>\n<command-name>/fictive:demo</command-name>\n<command-args>exemple fictif</command-args>`
+- **THEN** l'événement est un `interaction.human_message` d'acteur `human` et de confiance `explicit` dont `observed_payload.slash_command` vaut `{ name: "fictive:demo", args_present: true, rule: "slash-command-tags" }`
+- **AND** `observed_payload.text` conserve le texte complet et aucun événement supplémentaire n'est produit
+
+#### Scenario: Slash command sans arguments
+- **WHEN** le texte ne contient pas de `<command-args>` ou celui-ci est vide
+- **THEN** `slash_command.args_present` vaut `false`
+
+#### Scenario: Balises non ancrées
+- **WHEN** un message humain contient `<command-name>/fictive:demo</command-name>` après un autre texte
+- **THEN** `observed_payload` ne contient pas la clé `slash_command`
+
+#### Scenario: Provenance heuristique
+- **WHEN** une ligne `user` sans `origin` a un texte commençant par les balises de slash command
+- **THEN** `observed_payload` ne contient pas la clé `slash_command`
+- **AND** l'événement garde `actor_confidence = "heuristic"`
+
+#### Scenario: Nom non conforme
+- **WHEN** le nom de la commande contient un espace ou dépasse 64 caractères
+- **THEN** `observed_payload` ne contient pas la clé `slash_command`
+
+#### Scenario: Message synthétique portant les mêmes balises
+- **WHEN** une ligne `user` à `isMeta: true` contient les balises de slash command
+- **THEN** l'événement est un `interaction.synthetic_message` sans clé `slash_command`
 

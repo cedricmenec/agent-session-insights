@@ -1,0 +1,2 @@
+Puis D'accord avec tes recommandations, prépare le change avec /opsx:propose en prenant soin de bien prévoir une tâche de documentation.
+Exécuter la commande pour exporter l'evidence pack de la session courante. La stocker à la racine de ce projet. Prend connaissance de cet export et fait moi ton feedback en rapport avec le change en cours.

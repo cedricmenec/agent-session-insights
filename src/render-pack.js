@@ -17,6 +17,8 @@ const KIND_LABELS = {
   'context.injected': 'Contexte injecté par le harnais',
   'permission.mode_observed': 'Mode de permission déclaré',
   'permission.rules_observed': 'Règles de commande observées',
+  'skill.mentioned': 'Mention de skill',
+  'skill.state_observed': 'État des skills invoquées (rapporté par le harnais)',
   'model.thinking_present': 'Raisonnement présent (non repris)',
   'unknown.record': 'Enregistrement non interprété',
   'unknown.content_block': 'Bloc non interprété',
@@ -42,6 +44,9 @@ const UNSUPPORTED_CAPABILITIES = [
 ];
 
 const NONE = 'aucun';
+
+const isSkillCall = (e) => e.canonical_kind === 'tool.requested' && e.observed_payload !== null && 'skill_name' in e.observed_payload;
+const isSlashCommand = (e) => e.canonical_kind === 'interaction.human_message' && Boolean(e.observed_payload?.slash_command);
 
 function longestRun(text, char) {
   let max = 0;
@@ -120,12 +125,17 @@ function renderEntry(e, ref, ctx) {
     case 'interaction.human_message':
     case 'interaction.synthetic_message':
     case 'interaction.agent_message':
+      if (payload.slash_command) {
+        meta.push(`Slash command : ${inline(`/${payload.slash_command.name}`)} (repérée par balises ; nature non établie)`);
+        if (payload.slash_command.args_present) meta.push('Arguments : présents');
+      }
       body = block(payload.text);
       break;
 
     case 'tool.requested':
       meta.push(`Outil : ${payload.name === null || payload.name === undefined ? '(inconnu)' : inline(payload.name)}`);
       if (e.tool_use_id !== null) meta.push(`Appel : ${inline(e.tool_use_id)}`);
+      if ('skill_name' in payload) meta.push(`Skill invoquée par l'outil : ${payload.skill_name === null ? '(nom non repris)' : inline(payload.skill_name)}`);
       body = payload.input === null || payload.input === undefined ? '(aucune entrée)' : block(JSON.stringify(payload.input));
       break;
 
@@ -162,12 +172,33 @@ function renderEntry(e, ref, ctx) {
     case 'context.injected':
       meta.push(`Type d'attachement : ${inline(payload.attachment_type)}`);
       meta.push(`Taille : ${payload.size_bytes} octets`);
+      if (payload.skill_count !== null && payload.skill_count !== undefined) meta.push(`Skills listées : ${payload.skill_count} (rapportées par la source)`);
       if (payload.hook_name !== null && payload.hook_name !== undefined) meta.push(`Hook : ${inline(payload.hook_name)}`);
       if (payload.hook_event !== null && payload.hook_event !== undefined) meta.push(`Événement de hook : ${inline(payload.hook_event)}`);
       if (payload.tool_use_id !== null && payload.tool_use_id !== undefined) meta.push(`Appel : ${inline(payload.tool_use_id)}`);
       meta.push('Contenu non repris : contexte injecté (métadonnées seulement)');
       body = null;
       break;
+
+    case 'skill.mentioned': {
+      meta.push(`Skill : ${payload.skill_name === null || payload.skill_name === undefined ? '(non repris)' : inline(payload.skill_name)}`);
+      const omitted = payload.metadata_omitted ?? [];
+      if (omitted.length > 0) meta.push(`Champs non repris : ${omitted.map(inline).join(', ')}`);
+      body = null;
+      break;
+    }
+
+    case 'skill.state_observed': {
+      meta.push(`Skills : ${payload.skill_count === null || payload.skill_count === undefined ? '(nombre non repris)' : payload.skill_count}`);
+      const names = payload.skill_names ?? [];
+      if (names.length > 0) meta.push(`Noms : ${names.map(inline).join(', ')}`);
+      meta.push(`Taille : ${payload.size_bytes} octets`);
+      const omitted = payload.metadata_omitted ?? [];
+      if (omitted.length > 0) meta.push(`Champs non repris : ${omitted.map(inline).join(', ')}`);
+      meta.push('Contenu non repris : contenu et chemins des skills (métadonnées seulement)');
+      body = null;
+      break;
+    }
 
     case 'permission.mode_observed': {
       meta.push(`Mode : ${payload.permission_mode === null || payload.permission_mode === undefined ? '(non repris)' : inline(payload.permission_mode)}`);
@@ -366,6 +397,10 @@ function renderCoverage(trace, refs) {
   out.push(`- Contextes injectés : ${count('context.injected')}`);
   out.push(`- Modes de permission déclarés : ${count('permission.mode_observed')}`);
   out.push(`- Règles de commande observées : ${count('permission.rules_observed')}`);
+  out.push(`- Mentions de skill : ${count('skill.mentioned')}`);
+  out.push(`- États de skills invoquées : ${count('skill.state_observed')}`);
+  out.push(`- Appels de l'outil Skill : ${events.filter(isSkillCall).length}`);
+  out.push(`- Slash commands humaines : ${events.filter(isSlashCommand).length}`);
   out.push(`- Appels d'outils : ${count('tool.requested')}`);
   out.push(`- Résultats d'outils : ${count('tool.result')}`);
   out.push(`- Raisonnements présents : ${count('model.thinking_present')}`);
@@ -438,6 +473,41 @@ function renderCoverage(trace, refs) {
   }
   if (ruleRefs.length > 0) out.push('- Limite : les règles de commande observées ne sont pas reprises.');
   out.push('- Limite : les demandes et décisions de permission ne sont pas extraites ; un refus d\'outil apparaît seulement comme résultat d\'outil avec son statut déclaré. Refus de permission, refus de hook et refus du modèle ne sont pas distingués par cette version.');
+
+  out.push('', '### Skills');
+  const familyRefs = (label, pred) => {
+    const found = refsOf(pred);
+    out.push(`- ${label} : ${found.length === 0 ? `0 (${NONE})` : `${found.length}${refSuffix(found)}`}`);
+    return found.length;
+  };
+  const namesLine = (label, pred, nameOf) => {
+    const tally = new Map();
+    for (const e of events) if (pred(e)) { const n = nameOf(e) ?? null; tally.set(n, (tally.get(n) ?? 0) + 1); }
+    const parts = [...tally.entries()].sort(([a], [b]) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1))
+      .map(([n, c]) => `${n === null ? '(non repris)' : inline(n)} ×${c}`);
+    if (parts.length > 0) out.push(`- ${label} : ${parts.join(', ')}`);
+  };
+  const isListing = (e) => e.canonical_kind === 'context.injected' && e.observed_payload?.attachment_type === 'skill_listing';
+  const isMention = (e) => e.canonical_kind === 'skill.mentioned';
+  const isState = (e) => e.canonical_kind === 'skill.state_observed';
+  const listings = familyRefs('Inventaires de skills', isListing);
+  if (listings > 0) {
+    const reported = events.flatMap((e, i) => (isListing(e) ? [`${refs[i]} ${e.observed_payload.skill_count === null ? '(non rapporté)' : e.observed_payload.skill_count}`] : []));
+    out.push(`- Skills listées rapportées par inventaire : ${reported.slice(0, MAX_REFS).join(', ')}${reported.length > MAX_REFS ? ` +${reported.length - MAX_REFS} autres` : ''}`);
+  }
+  const mentions = familyRefs('Mentions de skill', isMention);
+  namesLine('Mentions par nom', isMention, (e) => e.observed_payload?.skill_name);
+  const calls = familyRefs("Invocations par l'outil Skill", isSkillCall);
+  namesLine("Invocations par l'outil par nom", isSkillCall, (e) => e.observed_payload.skill_name);
+  const slashes = familyRefs('Slash commands humaines', isSlashCommand);
+  namesLine('Slash commands par nom', isSlashCommand, (e) => e.observed_payload.slash_command.name);
+  const states = familyRefs('États de skills invoquées', isState);
+  if (listings > 0) out.push('- Limite : une skill listée est disponible, pas utilisée.');
+  if (mentions > 0) out.push('- Limite : une mention de skill n\'est ni une activation ni une invocation.');
+  if (calls > 0) out.push('- Limite : une invocation par l\'outil prouve que l\'appel a été demandé ; le statut du résultat est celui déclaré par l\'outil et n\'établit pas que la skill a été suivie.');
+  if (slashes > 0) out.push('- Limite : une slash command est repérée par ses balises ; sa nature (skill, commande personnalisée ou intégrée) n\'est pas établie.');
+  if (states > 0) out.push('- Limite : l\'état des skills invoquées est rapporté par le harnais ; il n\'est pas additionné aux invocations.');
+  out.push('- Limite : aucun lien n\'est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; les signaux de skills dynamiques ne sont pas extraits.');
 
   const tc = coverage.tool_correlation;
   out.push('', '### Corrélation des outils');

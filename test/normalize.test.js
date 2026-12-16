@@ -99,7 +99,7 @@ test('ASI-15 : types étendus sans reprise de valeur, silent_turn_reminder écar
   const sub = Object.fromEntries(t.coverage.subtypes.map((x) => [`${x.record_type}/${x.subtype}`, x]));
   for (const type of ['instructions', 'date', 'model', 'deferred_tools_delta', 'agent_listing_delta']) assert.equal(sub[`attachment/${type}`].recognized, 1);
   assert.equal(sub['attachment/silent_turn_reminder'].unknown, 1);
-  assert.equal(CONTEXT_ATTACHMENT_TYPES.length, 13);
+  assert.equal(CONTEXT_ATTACHMENT_TYPES.length, 14);
   assert.ok(!CONTEXT_ATTACHMENT_TYPES.includes('silent_turn_reminder'));
   const json = JSON.stringify(t.events);
   for (const v of ['FICTIF-instructions', '1999-01-01', 'modele-fictif-0', 'outil-fictif-a', 'agent-fictif-a', 'FICTIF-rappel']) assert.ok(!json.includes(v), v);
@@ -433,11 +433,11 @@ test('injection par hook : nom, événement et appel repris seulement s\'ils son
 test('sous-types non pris en charge : motifs et sous-type brut', () => {
   const t = norm(jl(
     sys({ subtype: 'turn_duration', durationMs: 1 }), sys({}), sys({ subtype: 5 }),
-    att({ type: 'skill_listing' }), att({}), { type: 'attachment', uuid: 'x' }, { type: 'attachment', attachment: [] },
+    att({ type: 'plan_mode' }), att({}), { type: 'attachment', uuid: 'x' }, { type: 'attachment', attachment: [] },
   ));
   assert.deepEqual(t.events.map((e) => [e.observed_payload.reason, e.source.discriminator]), [
     ['unsupported_subtype', 'turn_duration'], ['missing_subtype', null], ['missing_subtype', null],
-    ['unsupported_attachment_type', 'skill_listing'], ['missing_attachment_type', null], ['missing_attachment_type', null], ['missing_attachment_type', null],
+    ['unsupported_attachment_type', 'plan_mode'], ['missing_attachment_type', null], ['missing_attachment_type', null], ['missing_attachment_type', null],
   ]);
   assert.ok(t.events.every((e) => e.canonical_kind === 'unknown.record' && e.mapping_status === 'unknown'));
   assert.deepEqual(t.events[0].observed_payload.record_keys, ['type', 'uuid', 'sessionId', 'subtype', 'durationMs']);
@@ -451,7 +451,7 @@ test('coverage : subtypes agrégés, block_types sans événements de contexte, 
   assert.equal(sub['attachment/hook_additional_context'].recognized, 2);
   assert.equal(sub['system/null'].unknown, 1);
   assert.equal(sub['attachment/null'].unknown, 1);
-  assert.equal(sub['attachment/skill_listing'].unknown, 1);
+  assert.equal(sub['attachment/plan_mode'].unknown, 1);
   assert.deepEqual(t.coverage.subtypes.filter((s) => s.subtype === null).map((s) => s.record_type), ['attachment', 'system']);
   assert.ok(t.coverage.block_types.every((b) => b.role === 'user' || b.role === 'assistant'));
   const b = t.coverage.blocks;
@@ -530,4 +530,100 @@ test('permission-mode non pris en charge disparaît du motif not_supported_yet',
   const t = norm(jl({ type: 'permission-mode', permissionMode: 'default' }));
   assert.equal(t.events[0].canonical_kind, 'permission.mode_observed');
   assert.equal(t.coverage.lines.unknown, 0);
+});
+
+// --- ASI-06 : skills --------------------------------------------------------
+
+const att6 = (attachment) => ({ type: 'attachment', sessionId: 's1', attachment });
+const human = (content, extra = {}) => user(content, { origin: { kind: 'human' }, ...extra });
+const SLASH = '<command-message>fictive:demo</command-message>\n<command-name>/fictive:demo</command-name>';
+
+test('skill_listing : context.injected avec skill_count seul, ni noms ni empreintes ni contenu', () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  const listings = t.events.filter((e) => e.observed_payload?.attachment_type === 'skill_listing');
+  assert.deepEqual(listings.map((e) => [e.canonical_kind, e.mapping_status, e.observed_payload.skill_count]), [
+    ['context.injected', 'recognized', 2], ['context.injected', 'recognized', null], ['context.injected', 'recognized', null],
+  ]);
+  assert.deepEqual(Object.keys(listings[0].observed_payload), ['attachment_type', 'size_bytes', 'hook_name', 'hook_event', 'tool_use_id', 'skill_count']);
+  const json = JSON.stringify(listings);
+  for (const secret of ['fictive:alpha', 'digest-fictif', 'INVENTAIRE FICTIF']) assert.ok(!json.includes(secret), secret);
+  // les autres types d'injection n'ont pas la clé skill_count
+  const other = norm(jl(att6({ type: 'file' }))).events[0];
+  assert.ok(!('skill_count' in other.observed_payload));
+});
+
+test('skill_mention : nom borné, partiel sans nom exploitable, aucun lien', () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  const m = t.events.filter((e) => e.canonical_kind === 'skill.mentioned');
+  assert.deepEqual(m.map((e) => [e.mapping_status, e.observed_payload.skill_name, e.observed_payload.metadata_omitted]), [
+    ['recognized', 'fictive:demo', []], ['partially_recognized', null, ['skillName']], ['partially_recognized', null, ['skillName']],
+  ]);
+  assert.deepEqual([m[0].actor, m[0].actor_confidence, m[0].evidence_basis, m[0].retention, m[0].source.discriminator], ['harness', 'explicit', 'direct', 'metadata_only', 'skill_mention']);
+  assert.ok(!JSON.stringify(t).includes('m'.repeat(200)));
+  assert.ok(m.every((e) => e.correlation === null && e.request_event_id === null));
+  const sub = Object.fromEntries(t.coverage.subtypes.map((x) => [`${x.record_type}/${x.subtype}`, x]));
+  assert.deepEqual([sub['attachment/skill_mention'].recognized, sub['attachment/skill_mention'].partially_recognized], [1, 2]);
+});
+
+test('invoked_skills : état sans path ni content, noms bornés, 50 au plus', () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  const s = t.events.filter((e) => e.canonical_kind === 'skill.state_observed');
+  assert.equal(s.length, 4);
+  assert.deepEqual(s[0].observed_payload.skill_names, ['fictive:alpha', 'fictive:beta']);
+  assert.deepEqual([s[0].mapping_status, s[0].observed_payload.skill_count, s[0].observed_payload.metadata_omitted], ['recognized', 2, []]);
+  assert.deepEqual([s[1].mapping_status, s[1].observed_payload.skill_count, s[1].observed_payload.skill_names, s[1].observed_payload.metadata_omitted], ['partially_recognized', null, [], ['skills']]);
+  assert.deepEqual([s[2].observed_payload.skill_count, s[2].observed_payload.skill_names, s[2].observed_payload.metadata_omitted], [3, ['fictive:ok'], ['skill_names']]);
+  assert.deepEqual([s[3].observed_payload.skill_count, s[3].observed_payload.skill_names.length, s[3].observed_payload.metadata_omitted], [60, 50, ['skills_truncated']]);
+  const json = JSON.stringify(s);
+  for (const secret of ['CHEMIN-FICTIF', 'CORPS FICTIF', 'projectSettings', 'nom invalide']) assert.ok(!json.includes(secret), secret);
+});
+
+test("outil Skill : skill_name sur le tool.requested, sans événement supplémentaire ni changement de corrélation", () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  const calls = t.events.filter((e) => e.canonical_kind === 'tool.requested');
+  assert.deepEqual(calls.map((e) => e.observed_payload.skill_name), ['fictive:demo', null, null]);
+  assert.deepEqual(Object.keys(calls[0].observed_payload), ['name', 'input', 'skill_name']);
+  assert.ok(calls.every((e) => e.correlation === 'paired'));
+  assert.equal(t.events.filter((e) => e.canonical_kind === 'tool.result').length, 3);
+  assert.ok(!t.events.some((e) => e.observed_payload?.skill_name === 'n'.repeat(200)));
+  // le corps de skill reste un message synthétique, sans lien déduit
+  assert.equal(byId(t, 'L14#0').canonical_kind, 'interaction.synthetic_message');
+  // autre outil : pas de clé
+  const bash = norm(jl(asst([{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'x' } }]))).events[0];
+  assert.deepEqual(Object.keys(bash.observed_payload), ['name', 'input']);
+  const noInput = norm(jl(asst([{ type: 'tool_use', id: 't1', name: 'Skill' }]))).events[0];
+  assert.equal(noInput.observed_payload.skill_name, null);
+  assert.equal(noInput.mapping_status, 'recognized');
+});
+
+test('slash command : repérée seulement en début de texte, provenance humaine explicite, attribution inchangée', () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  const at = (line) => byId(t, `L${line}#0`);
+  assert.deepEqual(at(19).observed_payload.slash_command, { name: 'fictive:demo', args_present: true, rule: 'slash-command-tags' });
+  assert.deepEqual(at(20).observed_payload.slash_command, { name: 'fictive:demo', args_present: false, rule: 'slash-command-tags' });
+  for (const line of [1, 21, 22, 23, 24]) assert.ok(!('slash_command' in at(line).observed_payload), `L${line}`);
+  for (const line of [19, 20]) {
+    assert.deepEqual([at(line).canonical_kind, at(line).actor, at(line).actor_confidence, at(line).evidence_basis, at(line).retention], ['interaction.human_message', 'human', 'explicit', 'direct', 'full']);
+  }
+  assert.equal(at(23).actor_confidence, 'heuristic');
+  assert.equal(at(24).canonical_kind, 'interaction.synthetic_message');
+  assert.ok(!JSON.stringify(at(19).observed_payload.slash_command).includes('arguments fictifs'));
+  // un seul événement par ligne
+  assert.equal(t.events.filter((e) => e.source.line === 19).length, 1);
+  // contenu en tableau de blocs : même règle
+  const arr = norm(jl(human([{ type: 'text', text: SLASH }]))).events[0];
+  assert.equal(arr.observed_payload.slash_command.name, 'fictive:demo');
+  // nom de 70 caractères : non repéré
+  assert.ok(!('slash_command' in norm(jl(human(`<command-message>x</command-message><command-name>/${'a'.repeat(70)}</command-name>`))).events[0].observed_payload));
+});
+
+test('skills : couverture cohérente, invariants et sortie reproductible', () => {
+  const t = normFixture('edge/skill-events.jsonl');
+  assert.deepEqual(t.coverage.events, { total: 25, recognized: 20, partially_recognized: 5, unknown: 0, malformed: 0, intentionally_excluded: 0 });
+  assert.ok(t.coverage.block_types.every((b) => b.role === 'user' || b.role === 'assistant'));
+  assert.equal(sumStatuses(t.coverage.blocks), t.coverage.block_types.reduce((n, x) => n + sumStatuses(x), 0));
+  const attLines = t.coverage.record_types.find((r) => r.record_type === 'attachment').lines;
+  assert.equal(t.coverage.subtypes.filter((s) => s.record_type === 'attachment').reduce((n, s) => n + s.events, 0), attLines);
+  assert.equal(t.schema_version, '1');
+  assert.equal(serializeTrace(t), serializeTrace(normFixture('edge/skill-events.jsonl')));
 });

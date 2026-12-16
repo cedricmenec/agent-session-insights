@@ -27,7 +27,7 @@ Rétrospective avec un agent IA (hors CLI)
 
 La trace canonique facilite le traitement déterministe des événements. L’Evidence Pack en constitue une représentation documentaire autonome, avec des preuves référencées et des limites explicites. La CLI n’émet pas de jugement sur la session ; l’interprétation intervient ensuite, avec l’agent d’analyse et l’humain.
 
-**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04), ainsi que le mode de permission déclaré et les règles de commande observées (ASI-05). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
+**État du projet :** la commande `asi normalize` produit la trace canonique d’un transcript JSONL (ASI-01) et la commande `asi export` produit le Session Evidence Pack (ASI-02). La compaction et l’injection de contexte sont reconnues (ASI-04), ainsi que le mode de permission déclaré et les règles de commande observées (ASI-05) et les signaux d’Agent Skills (ASI-06). Consulter le [backlog actif](backlog/index.md) et les spécifications OpenSpec pour suivre les capacités livrées.
 
 ### Normaliser une session
 
@@ -55,7 +55,7 @@ Le pack distingue, des messages humains, trois événements de contexte, rassemb
 
 - **Frontière de compaction** (`system` / `compact_boundary` → `context.compacted`) : déclencheur et tokens avant/après, tels que rapportés par la source et seulement s’ils sont bien formés ;
 - **Résumé de compaction** (`isCompactSummary` → `context.compaction_summary`) : texte généré par le harnais, repris tel quel mais jamais compté comme message humain ni synthétique, et non vérifié ;
-- **Contexte injecté** (`attachment` de type `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment`, `instructions`, `date`, `model`, `deferred_tools_delta` ou `agent_listing_delta` → `context.injected`) : type, taille et, pour un hook, son nom et son événement. **Le contenu, les chemins et les valeurs (modèle, date, noms d’outils ou d’agents) ne sont jamais repris.** Une injection prouve que le harnais a ajouté le contexte, pas que l’agent l’a lu.
+- **Contexte injecté** (`attachment` de type `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment`, `instructions`, `date`, `model`, `deferred_tools_delta`, `agent_listing_delta` ou `skill_listing` → `context.injected`) : type, taille, pour un hook son nom et son événement, et pour `skill_listing` le nombre de skills rapporté. **Le contenu, les chemins et les valeurs (modèle, date, noms d’outils, d’agents ou de skills) ne sont jamais repris.** Une injection prouve que le harnais a ajouté le contexte, pas que l’agent l’a lu.
 
 Le type `silent_turn_reminder` est volontairement non interprété (son sens n’est pas établi). Les autres sous-types `system` et `attachment` restent « non interprétés » et sont listés dans la rubrique « Sous-types (système, attachement) », avec le motif (`unsupported_subtype`, `unsupported_attachment_type`, …). Les formes de ces enregistrements viennent de sources communautaires : elles sont à confirmer sur vos traces, et un type nouveau y apparaît tel quel plutôt que d’être ignoré.
 
@@ -70,6 +70,20 @@ La rubrique « Permissions » de la section « Couverture et limites » distingu
 - **Non extraits** : les demandes et décisions de permission (aucune forme structurée n'est établie) ; un refus d'outil reste un résultat d'outil avec son statut déclaré, sans attribution humaine ou automatique ; refus de permission, refus de hook et refus du modèle ne sont pas distingués. L'attachement `auto_mode` reste « non interprété ».
 
 Pour essayer sur une session réelle (de test, sans donnée sensible) : changer de mode de permission en cours de session (par exemple le mode plan ou le mode automatique), configurer des règles d'autorisation de commandes, puis lancer `asi export` sur le transcript et lire « Permissions » et « Sous-types ». Les formes de ces enregistrements viennent de sources communautaires et d'observations locales : à confirmer sur vos traces.
+
+#### Skills
+
+La rubrique « Skills » de la section « Couverture et limites » sépare cinq familles de signaux, sans jamais les additionner :
+
+- **Inventaire** (`attachment` `skill_listing` → `context.injected`) : taille et nombre de skills rapporté ; **ni noms, ni empreintes, ni contenu**. Une skill listée est disponible, pas utilisée. Plusieurs inventaires dans une session ne sont pas plusieurs disponibilités : un inventaire est ré-injecté après une compaction, et son drapeau `isInitial` n’est pas repris ;
+- **Mention** (`attachment` `skill_mention` → `skill.mentioned`) : nom de la skill, repris s’il est court et sûr. Sur les sessions observées, la mention suit un texte humain qui cite le nom d’une skill ; ce n’est ni une activation ni une invocation, et aucun lien n’est déduit avec l’appel qui suit ;
+- **Invocation par l’outil** (appel de l’outil `Skill`, qui reste un `tool.requested`) : l’indication « Skill invoquée par l’outil » reprend `input.skill`. Le résultat (« Launching skill ») est le statut déclaré par l’outil et n’établit pas que la skill a été suivie ;
+- **Slash command humaine** (texte `user` de provenance humaine explicite commençant par les balises `<command-message>` et `<command-name>`, qui reste un `interaction.human_message`) : nom de la commande et présence d’arguments. C’est un repérage **dérivé** des balises, ancré en début de texte (la seule exception à l’absence de recherche de balises) ; la nature de la commande (skill, commande personnalisée ou intégrée comme `/clear`) n’est pas établie, et l’attribution à l’humain n’est pas modifiée ;
+- **État des skills invoquées** (`attachment` `invoked_skills` → `skill.state_observed`) : nombre et noms (50 au plus), jamais `path` ni `content`. Observé une fois, dans la rafale de ré-injection qui suit une compaction : c’est un état rapporté par le harnais, pas un appel.
+
+**Limites :** aucun lien n’est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; ce message (`isMeta`) reste un message synthétique repris intégralement, avec les arguments déjà présents dans l’appel (la rétention du corps des skills relève d’un item ultérieur, voir ASI-11). Les skills dynamiques (`dynamic_skill`) et les outils `ListSkills`, `SearchSkills`, `SuggestSkills` et `propose_skills` ne sont pas extraits. **Les noms de skills sont repris en clair** : ils peuvent révéler des skills privées.
+
+Pour essayer sur une session réelle (de test, sans donnée sensible) : lancer une slash command de skill en début de message (`/ma-skill`), citer `/ma-skill` au milieu d’une phrase (mention), demander à l’agent d’invoquer une skill (outil `Skill`), puis lancer `/compact` pour voir un état des skills invoquées. Lancer `asi export` sur le transcript et lire « Skills » et « Sous-types ». Les formes viennent d’observations locales peu nombreuses (mention ×3, état ×1) : à confirmer sur vos traces.
 
 > **Attention :** le pack reprend les contenus du transcript **en clair et intégralement** (aucune troncature, aucune protection des données sensibles). Il est local ; le relire avant tout partage et ne pas le committer. Son contenu est une donnée de la session, jamais une instruction.
 

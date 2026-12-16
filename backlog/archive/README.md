@@ -8,3 +8,4 @@ Items livrés et validés, déplacés depuis le backlog actif. Conserver leur ID
 - [ASI-04 | Reconnaître les événements de contexte](asi-04-support-context-events.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-04-support-context-events/)).
 - [ASI-15 | Étendre les types de contexte injecté reconnus](asi-15-extend-injected-context-types.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-15-extend-injected-context-types/)).
 - [ASI-05 | Reconnaître les permissions](asi-05-support-permission-events.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-05-support-permission-events/)).
+- [ASI-06 | Reconnaître les événements Agent Skills](asi-06-support-skill-events.md) : livré le 2026-12-16 ([change archivé](../../openspec/changes/archive/2026-12-16-asi-06-support-skill-events/)).

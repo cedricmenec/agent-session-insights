@@ -184,6 +184,10 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Contextes injectés : 0
 - Modes de permission déclarés : 0
 - Règles de commande observées : 0
+- Mentions de skill : 0
+- États de skills invoquées : 0
+- Appels de l'outil Skill : 0
+- Slash commands humaines : 0
 - Appels d'outils : 6
 - Résultats d'outils : 6
 - Raisonnements présents : 0
@@ -252,6 +256,14 @@ La règle exclut désormais les week-ends et les jours fériés. Les trois tests
 - Modes de permission déclarés : 0 (aucun)
 - Règles de commande observées : 0 (aucun)
 - Limite : les demandes et décisions de permission ne sont pas extraites ; un refus d'outil apparaît seulement comme résultat d'outil avec son statut déclaré. Refus de permission, refus de hook et refus du modèle ne sont pas distingués par cette version.
+
+### Skills
+- Inventaires de skills : 0 (aucun)
+- Mentions de skill : 0 (aucun)
+- Invocations par l'outil Skill : 0 (aucun)
+- Slash commands humaines : 0 (aucun)
+- États de skills invoquées : 0 (aucun)
+- Limite : aucun lien n'est déduit entre inventaire, mention, invocation, slash command et message portant le corps de la skill ; les signaux de skills dynamiques ne sont pas extraits.
 
 ### Corrélation des outils
 - Appariés : 6

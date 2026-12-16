@@ -15,7 +15,7 @@ Ce backlog versionné contient les intentions d’évolution non terminées. Il 
 
 Le tableau ci-dessous est la source de vérité pour le statut et le responsable de chaque item actif. Reprendre uniquement un item en cours qui vous est attribué, après vérification du change associé ; sinon proposer le premier item disponible de la plus haute priorité, en tenant compte des dépendances et des responsabilités indicatives. Une dépendance est satisfaite si son item est livré et présent dans [archive/](archive/).
 
-Parcours de préparation : ASI-00 à ASI-05 livrés. L’état réel de chaque item reste celui du tableau.
+Parcours de préparation : ASI-00 à ASI-06 livrés. L’état réel de chaque item reste celui du tableau.
 
 ## Items non terminés
 
@@ -23,7 +23,6 @@ L’ordre est indicatif ; P0 = nécessaire au parcours de base, P1 = enrichissem
 
 | ID | Intention | Priorité | Taille | Dépendances | Statut | Responsable | Change OpenSpec |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ASI-06 | [Reconnaître les événements Agent Skills](asi-06-support-skill-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
 | ASI-07 | [Reconnaître la planification](asi-07-support-planning-events.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |
 | ASI-08 | [Reconnaître la délégation](asi-08-support-subagent-events.md) | P1 | M | ASI-01 | À faire | Atelier | Non créé |
 | ASI-09 | [Ajouter des indicateurs de session](asi-09-add-session-metrics.md) | P1 | S | ASI-01 | À faire | Atelier | Non créé |

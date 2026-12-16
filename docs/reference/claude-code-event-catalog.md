@@ -80,7 +80,7 @@ Références documentaires et empiriques : [S2], [S7], [C1], [C2]. Les noms de b
 | `interaction.external_message` | `origin.kind` de type `channel`, `peer`, `coordinator` ou similaire, si présent | Entrée issue d'un canal ou d'un autre agent. | P1 ; provenance ; ne pas attribuer à l'humain. |
 | `interaction.automatic_continuation` | `origin.kind=auto-continuation` ou signal explicite | Reprise automatique du traitement. | P1 ; ne pas créer un prompt humain fictif. |
 | `interaction.task_notification` | origine de tâche, enveloppe structurée ou marqueur de notification fiable | Signal de tâche asynchrone ou planifiée. | P0/P1 ; statut, ID de tâche, lien ; ne pas compter comme message humain. |
-| `interaction.command_invoked` | `user` avec marqueur de commande ou `system/local_command` | Commande locale ou slash command. | P0/P1 ; nom, arguments autorisés, origine ; ne pas compter expansion et commande deux fois. |
+| `interaction.command_invoked` | `user` avec marqueur de commande ou `system/local_command` | Commande locale ou slash command. | P0/P1 ; nom, arguments autorisés, origine ; ne pas compter expansion et commande deux fois. **Partiellement couvert (ASI-06)** : pas de kind dédié ; un `interaction.human_message` de provenance humaine explicite dont le texte commence par `<command-message>…</command-message><command-name>/nom</command-name>` reçoit `observed_payload.slash_command` (`name`, `args_present`, `rule`), repérage dérivé et ancré ; nature de la commande (skill, commande personnalisée ou intégrée) non établie ; `system/local_command` non couvert. |
 | `interaction.command_output` | marqueur de sortie locale, ex. `<local-command-stdout>` | Retour d'une commande locale. | P1 ; sortie utile, état explicite ; pas une réponse modèle. |
 | `interaction.queue_changed` | `queue-operation` / `attachment.queued_command` | Entrée mise en attente, retirée ou livrée. | P0/P1 ; opération et identifiants ; distinguer soumission, livraison et traitement. |
 | `interaction.interrupted` | marqueur explicite d'interruption dans un message ou résultat | Traitement interrompu. | P0 ; raison et périmètre si présents ; ne pas inférer à partir d'une simple pause. |
@@ -122,7 +122,7 @@ Sources empiriques : [C1], [C2], [C3], [C4]. Ne pas présumer que les sous-types
 
 Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ; les descriptions C sont volontairement prudentes. L'injection d'un contexte ne prouve pas sa lecture attentive ni son utilisation effective.
 
-**Implémenté (ASI-04, étendu par ASI-15)** : `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment` (ASI-04), puis `instructions`, `date`, `model`, `deferred_tools_delta` et `agent_listing_delta` (ASI-15) donnent `context.injected` (métadonnées seulement : type, taille, nom et événement de hook, identifiant d'appel ; ni contenu, ni chemin, ni valeur — identifiant de modèle, date, noms d'outils ou d'agents). Les autres types restent `unknown.record` (`unsupported_attachment_type`) dans l'attente d'ASI-05 à ASI-08. **`silent_turn_reminder` est volontairement écarté (ASI-15)** : observé sur un seul export, son sens (contexte ou signal de contrôle) n'est pas établi ; il reste `unsupported_attachment_type`. Formes à confirmer sur traces réelles.
+**Implémenté (ASI-04, étendu par ASI-15)** : `hook_additional_context`, `nested_memory`, `file`, `compact_file_reference`, `edited_text_file`, `mcp_instructions_delta`, `session_context`, `environment` (ASI-04), puis `instructions`, `date`, `model`, `deferred_tools_delta` et `agent_listing_delta` (ASI-15), puis `skill_listing` (ASI-06, avec le seul compte `skill_count`) donnent `context.injected` (métadonnées seulement : type, taille, nom et événement de hook, identifiant d'appel ; ni contenu, ni chemin, ni valeur — identifiant de modèle, date, noms d'outils ou d'agents). Les autres types restent `unknown.record` (`unsupported_attachment_type`) dans l'attente d'ASI-07 et ASI-08. **`silent_turn_reminder` est volontairement écarté (ASI-15)** : observé sur un seul export, son sens (contexte ou signal de contrôle) n'est pas établi ; il reste `unsupported_attachment_type`. Formes à confirmer sur traces réelles.
 
 | `attachment.type` | Description | Données utiles / politique |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 | `compact_file_reference` | Référence de fichier conservée dans un contexte compacté. | P1 ; alias/chemin, pas de lecture du fichier. |
 | `date_change` | Indication de changement de date. | P2 ; date, pas nouvelle session. |
 | `deferred_tools_delta` | Variation de l'ensemble des outils différés (C). | P1 ; noms autorisés, disponibilité != utilisation. |
-| `dynamic_skill` | Signal lié à une skill chargée dynamiquement (C). | P1 ; nom, source si présents, distinguer inventaire et invocation. |
+| `dynamic_skill` | Signal lié à une skill chargée dynamiquement (C). | P1 ; nom, source si présents, distinguer inventaire et invocation. **Non implémenté (ASI-06)** : aucune forme observée ; reste `unsupported_attachment_type`. |
 | `edited_text_file` | Signal relatif à un fichier texte édité (C). | P1 ; chemin et action rapportée, pas de contenu brut par défaut. |
 | `file` | Contenu ou référence de fichier inséré dans le contexte. | P1 ; chemin, taille, provenance ; éviter duplication avec Read. |
 | `hook_additional_context` | Texte ajouté au contexte par un hook. | P0/P1 ; nom, événement, extrait autorisé et `toolUseID`. |
@@ -144,7 +144,7 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 | `plan_mode` | Contexte de mode planification. | P0 ; état et référence de plan ; ne pas en déduire une approbation. |
 | `plan_mode_exit` | Signal de sortie du mode planification. | P0 ; état et lien, décision humaine séparée. |
 | `queued_command` | Élément de commande/message issu de la file (C). | P0/P1 ; `source_uuid` si présent, rapprocher des opérations de file. |
-| `skill_listing` | Inventaire de skills (C). | P1 ; noms autorisés, ne pas compter comme activation. |
+| `skill_listing` | Inventaire de skills (C) ; forme observée sur export réel : `names[]`, `digests[]`, `skillCount`, `isInitial`, `content`. | P1 ; ne pas compter comme activation. **Implémenté (ASI-06)** : `context.injected` avec taille et `skill_count` ; ni noms, ni empreintes, ni contenu ; `isInitial` non repris (un inventaire ré-injecté après compaction porte aussi `isInitial: true`). |
 | `task_status` | État de tâche remonté au contexte. | P0/P1 ; tâche, statut, résultat ou notification si présent. |
 | `todo_reminder` | Rappel lié à la liste de tâches (C). | P1 ; état minimal, ne pas compter comme nouvelle tâche. |
 | `ultrathink_effort` | Marqueur de niveau d'effort. | P2 ; présence seulement, pas de raisonnement. |
@@ -161,7 +161,8 @@ Sources empiriques : [C2], [C4]. Une partie des payloads n'est pas documentée ;
 | `credential_org` | Marqueur interne lié à l'organisation d'authentification (C). | X ; pas de contenu, identifiants ni secrets. |
 | `remote_session_change` | Signal de changement de session distante (C). | P2 ; état minimal, pas d'accès externe. |
 | `deferred_tools_record` | Enregistrement lié aux outils différés observé sur un export réel, très fréquent (`entries[]`, `toolInputCopies[]`) ; ressemble à de la comptabilité interne. | Non reconnu (ASI-15) ; sens non établi, à décider par un item dédié. |
-| `skill_mention` | Mention d'une skill observée sur un export réel (nom de skill) ; relève d'ASI-06. | P1 ; nom de skill, une mention n'est ni une activation ni une invocation. Non reconnu (ASI-06). |
+| `skill_mention` | Mention d'une skill observée sur un export réel (clé `skillName` seule). Sur 3 mentions observées, toutes suivent un texte humain citant le nom de la skill ; une slash command en début de message n'en produit pas. | P1 ; une mention n'est ni une activation ni une invocation. **Implémenté (ASI-06)** : `skill.mentioned` (nom proposé par ASI-06, non issu d'une source), `skill_name` borné ; aucun lien déduit. Forme à confirmer. |
+| `invoked_skills` | Skills rapportées comme invoquées (`skills[{ name, path, content }]`), observé une fois dans la rafale de ré-injection suivant une compaction. | P1 ; état rapporté, pas un appel. **Implémenté (ASI-06)** : `skill.state_observed` (nom proposé par ASI-06) ; nombre et noms bornés (50 au plus) ; jamais `path` ni `content`. Forme à confirmer. |
 | `prompt_snapshot` | Instantané de prompt (C). | X ; ne pas restituer contenu brut, seulement présence/omission. |
 | Autre / absent | Attachement non identifié. | P0 `unknown.attachment_type` ; inventaire structurel, pas de dump brut. |
 
@@ -218,7 +219,7 @@ Référence officielle [S8]. Le nom est un discriminant fonctionnel au sein de `
 | Suivi | `TaskStop` | Arrêt demandé d'une tâche ou d'un agent en arrière-plan. | ID, résultat et confirmation d'arrêt. |
 | Suivi | `TaskOutput` (historique) | Récupération du retour d'une tâche de fond. | ID, sortie, état ; retiré à partir de 2.1.277 [S8]. |
 | Suivi | `TodoWrite` | Mise à jour de la checklist de travail. | Items et états ; déclaratif, pas preuve de test. |
-| Contexte | `Skill` | Invocation d'une skill. | Nom, arguments, retour ; ne pas relire son SKILL.md. |
+| Contexte | `Skill` | Invocation d'une skill. | Nom, arguments, retour ; ne pas relire son SKILL.md. **Implémenté (ASI-06)** : reste un `tool.requested` apparié à son `tool.result`, avec `observed_payload.skill_name` (`input.skill` borné) ; « Launching skill » est le statut déclaré par l'outil, pas un succès de la skill. |
 | Contexte | `ToolSearch` | Découverte/chargement d'outils différés. | Requête, noms, état ; découverte != utilisation. |
 | Contexte | `ListMcpResourcesTool` | Inventaire de ressources MCP. | Serveur et alias de ressources. |
 | Contexte | `ReadMcpResourceTool` | Lecture de ressource MCP. | Serveur, URI minimisée, résultat. |
@@ -240,7 +241,7 @@ Référence officielle [S8]. Le nom est un discriminant fonctionnel au sein de `
 | Extension | `ListPlugins` | Inventaire de plugins accessibles. | Noms autorisés ; disponibilité != usage. |
 | Extension | `SearchPlugins` | Recherche de plugins. | Requête, suggestions. |
 | Extension | `SuggestPluginInstall` | Proposition d'installation d'un plugin. | Nom et proposition ; pas d'installation présumée. |
-| Extension | `ListSkills` | Inventaire de skills accessibles. | Noms ; pas d'activation présumée. |
+| Extension | `ListSkills` | Inventaire de skills accessibles. | Noms ; pas d'activation présumée. Non implémenté (ASI-06). |
 | Extension | `SearchSkills` | Recherche de skills. | Requête et résultats. |
 | Extension | `SuggestSkills` | Proposition de skills. | Noms et statut de suggestion. |
 | Extension | `propose_skills` | Proposition de skills à enregistrer. | Proposition et statut ; pas d'enregistrement présumé. |
